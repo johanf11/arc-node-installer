@@ -1661,5 +1661,11 @@ EOF_MOCK
   grep -F 'downloads and verifies Bitcoin Knots' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
 }
 
+@test "build-dmg.sh: refuses an output path that does not end in .dmg" {
+  run bash "${REPO_ROOT}/scripts/build-dmg.sh" --install "${REPO_ROOT}/install.sh" --out "${TEST_TMP}/ArcNodeInstaller"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *".dmg"* ]]
+}
+
 
 

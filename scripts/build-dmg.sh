@@ -57,6 +57,10 @@ done
 [ -n "$INSTALL_SH" ] || _die "Missing --install"
 [ -n "$OUT_DMG" ] || _die "Missing --out"
 [ -f "$INSTALL_SH" ] || _die "Installer not found: ${INSTALL_SH}"
+case "$OUT_DMG" in
+  *.dmg) ;;
+  *) _die "Output path must end in .dmg: ${OUT_DMG}" ;;
+esac
 
 if [ "$(uname -s 2>/dev/null || printf '')" != "Darwin" ]; then
   _die "DMG creation requires macOS hdiutil."
