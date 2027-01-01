@@ -26,6 +26,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Install tools (Ubuntu)
         if: runner.os == 'Linux'
@@ -57,7 +60,7 @@ jobs:
 
       - name: Run Bats test suite
         run: |
-          bats tests/install.bats
+          bats tests/install.bats tests/release.bats
 
       - name: Stock macOS /bin/bash 3.2 dry-run check
         if: runner.os == 'macOS'

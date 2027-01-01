@@ -24,4 +24,9 @@ bats tests/
 jq . config/pools.json config/datum_gateway_config.example.json
 bash tests/verify_config.sh
 bash scripts/bundle.sh --version 1.0.0 && (cd dist && b2sum -l 256 -c BLAKE2BSUMS && sha256sum -c SHA256SUMS)
+bats tests/release.bats
 ```
+
+## Releases
+
+Follow [`docs/RELEASE.md`](docs/RELEASE.md). Preview with `bash scripts/release-next.sh --dry-run`, publish with `bash scripts/release-next.sh`, then confirm `bash scripts/verify-release.sh`.

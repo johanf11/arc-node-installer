@@ -56,9 +56,13 @@ Use canonical terms in all user-facing CLI output, prompts, and docs: `XBT`/`Bit
 
 ```bash
 shellcheck -S warning install.sh bin/arc-node lib/*.sh scripts/*.sh tests/*.sh
-bats tests/install.bats
+bats tests/install.bats tests/release.bats
 jq . config/pools.json config/datum_gateway_config.example.json
 bash tests/verify_config.sh
 bash scripts/bundle.sh && (cd dist && b2sum -l 256 -c BLAKE2BSUMS && sha256sum -c SHA256SUMS)
 # macOS DMG (Release + macos-latest CI): bash scripts/build-dmg.sh --install dist/install.sh --out dist/ArcNodeInstaller.dmg --sums-dir dist
+# Official release: bash scripts/release-next.sh --dry-run && bash scripts/release-next.sh
+# Post-release check: bash scripts/verify-release.sh
 ```
+
+Release workflow: [`docs/RELEASE.md`](docs/RELEASE.md) and [`.agents/skills/arc-node-installer-release/SKILL.md`](.agents/skills/arc-node-installer-release/SKILL.md).

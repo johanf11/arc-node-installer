@@ -1,0 +1,60 @@
+name: Cut Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional exact tag (vX.Y.Z). Leave blank to increment the last stable release."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: cut-release
+  cancel-in-progress: false
+
+jobs:
+  cut:
+    name: Tag next installer release
+    if: github.repository == 'johanf11/arc-node-installer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Choose and push the next release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_TAG}" ]; then
+            TAG_NAME="$INPUT_TAG"
+          else
+            TAG_NAME="$(bash scripts/next-release-tag.sh)"
+          fi
+          printf '%s' "$TAG_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+          if git rev-parse -q --verify "refs/tags/${TAG_NAME}" >/dev/null; then
+            echo "Tag ${TAG_NAME} already exists." >&2
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG_NAME" -m "Release ${TAG_NAME}
+
+          Follows the previous stable installer release. Rebuilds release hashes, publishes ArcNodeInstaller.dmg, and mirrors the tag to buildquietly11/arc-node-installer."
+          git push origin "refs/tags/${TAG_NAME}"
+          echo "Pushed ${TAG_NAME}."
+          # Tag pushes made with GITHUB_TOKEN do not start other workflows, so
+          # dispatch Release and Mirror explicitly.
+          gh workflow run release.yml --ref main -f tag="$TAG_NAME"
+          gh workflow run mirror-official.yml --ref main -f tag="$TAG_NAME"
+          echo "Dispatched Release and Mirror for ${TAG_NAME}. After both finish, run bash scripts/verify-release.sh --tag ${TAG_NAME}."
