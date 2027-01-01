@@ -20,15 +20,24 @@ The Mac app starts `install.sh --template-preset arc-standard`, so a first launc
 
 ### On-ramp: hosted Stratum
 
-Hosted Stratum is not in this installer. The planned endpoint is `stratum.arcxbt.com`, served later by pool-side `ratum-gateway` instances in `johanf11/Arc_Mining_MVP`, one instance per preset.
+Hosted Stratum is not in this installer. Installer presets stay DATUM-only: the miner's own Knots node builds the block.
 
-Label that path **Arc-built template**. Do not call it DATUM. The upgrade path is: install this node, keep the same preset id, and point hash at the local gateway's Stratum port instead of the hosted endpoint.
+The on-ramp starts with exactly two presets, each on its own port on `stratum.arcxbt.com`. Both are labeled **Arc-built template**. Neither is DATUM.
+
+| Preset | Proposed endpoint | Label |
+| --- | --- | --- |
+| `arc-standard` | `stratum.arcxbt.com:23336` | Arc-built template |
+| `knots-filtered` | `stratum.arcxbt.com:23337` | Arc-built template |
+
+These ports are proposals. They sit next to the existing Arc ports and do not reuse them: local gateway Stratum is `23334`, and the DATUM pool is `datum.arcxbt.com:23335`. `core-default`, `max-fees`, and custom presets are not offered on the hosted on-ramp at launch.
+
+`johanf11/Arc_Mining_MVP` builds this later. The upgrade path is: install this node, choose the same preset id locally, and point hash at the local gateway's Stratum port instead of the hosted endpoint. After that upgrade, the miner's own node builds the block.
 
 ## Who builds the block
 
 1. A block template is the list of transactions a miner hashes.
 2. In DATUM mode, the miner's Knots node builds that template, and `ratum-gateway` sends it to the pool.
-3. In hosted Stratum, an Arc server builds the template and the miner only hashes it.
+3. In hosted Stratum, an Arc server builds the template and the miner only hashes it. That job is an Arc-built template.
 4. Hash rentals such as MiningRigRentals Blake2B and TideHash speak Stratum to a public host and port. They do not speak DATUM.
 5. NiceHash has no Blake2b market, so it cannot mine XBT. Laptop mining is for learning, not meaningful earnings.
 
@@ -52,6 +61,8 @@ Each file is `config/template-presets/<id>.json`:
 `ratum-gateway` v0.1.74 `gateway/src/config.rs` has no block-template policy keys. Presets change Knots `bitcoin.conf` only. The gateway keeps building jobs from the local node over RPC.
 
 ## Built-in presets
+
+Installer presets are DATUM-only. The miner's own node builds the block. Hosted Stratum reuses only `arc-standard` and `knots-filtered`, and those hosted jobs are Arc-built templates.
 
 Every preset keeps `blockmaxweight=785000` and `blockreservedweight=66000`. Those values stay explicit because Knots 29.4.3 `-corepolicy=1` would otherwise soft-set `blockmaxweight=4000000`, and the RDTS weight cap is 800000.
 
@@ -87,8 +98,19 @@ arc-node preset set max-fees
 ## Open questions
 
 - DATUM fee discount: owner decision. Default is no discount. Pool fee stays the configured pool fee for DATUM and, later, for hosted Stratum unless the owner changes that.
-- Hosted Stratum host, ports, and whether each preset gets its own port: Arc_Mining_MVP work.
+- Confirm the proposed hosted ports `23336` (`arc-standard`) and `23337` (`knots-filtered`) before Arc_Mining_MVP opens them.
 - Whether `knots-filtered` should stay at 42 bytes or use the Knots default of 83.
+
+## What Arc_Mining_MVP needs
+
+- Serve hosted Stratum on `stratum.arcxbt.com` with exactly two launch presets: `arc-standard` and `knots-filtered`.
+- Give each preset its own port. Proposed: `23336` for `arc-standard`, `23337` for `knots-filtered`.
+- Run one pool-side Knots node and `ratum-gateway` pair per hosted preset, using that preset's `bitcoin.conf`.
+- Label both endpoints **Arc-built template**. Do not label them DATUM.
+- Keep `datum.arcxbt.com:23335` as the DATUM pool port, separate from hosted Stratum.
+- Open the chosen Stratum ports in the pool firewall. Today the pool host exposes DATUM `23335` and SSH only.
+- Document the upgrade path from a hosted port to a local DATUM node that keeps the same preset id.
+- Do not add `core-default`, `max-fees`, or custom hosted presets until the owner asks.
 
 ## Verified against
 
