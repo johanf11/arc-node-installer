@@ -14,6 +14,8 @@ REPO_ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)"
 . "${REPO_ROOT}/lib/checksums.sh"
 # shellcheck source=lib/config_gen.sh
 . "${REPO_ROOT}/lib/config_gen.sh"
+# shellcheck source=lib/presets.sh
+. "${REPO_ROOT}/lib/presets.sh"
 
 TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/arcxbt-verify.XXXXXX")"
 trap 'rm -rf "$TMP_ROOT"' EXIT INT TERM
@@ -304,6 +306,21 @@ if grep -Eq '(^|[^-[:alnum:]_])timeout[[:space:]]' "$CODE_STRIPPED"; then
   fail "Static guardrail forbids standalone GNU 'timeout'"
 else
   pass "Static guardrail forbids standalone GNU 'timeout'"
+fi
+
+ARC_PRESET_DIR="${REPO_ROOT}/config/template-presets"
+export ARC_PRESET_DIR
+for preset_id in arc-standard core-default knots-filtered max-fees; do
+  if arc_preset_resolve "$preset_id" ""; then
+    pass "preset ${preset_id} validates"
+  else
+    fail "preset ${preset_id} failed validation"
+  fi
+done
+if arc_preset_resolve "not-a-preset" "" >/dev/null 2>&1; then
+  fail "invalid preset id should fail"
+else
+  pass "invalid preset id is rejected"
 fi
 
 if [ "$FAILURES" -ne 0 ]; then

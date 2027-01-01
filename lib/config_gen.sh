@@ -217,6 +217,13 @@ EOF_BITCOIN_CONF
 # Reserve space for pooled DATUM coinbase outputs under RDTS limit
 blockmaxweight=${blockmaxweight}
 blockreservedweight=${blockreservedweight}
+EOF_BITCOIN_CONF_TAIL
+
+    if type arc_preset_emit_conf >/dev/null 2>&1 && [ -n "${ARC_TEMPLATE_PRESET_FILE:-}" ]; then
+      arc_preset_emit_conf "${ARC_TEMPLATE_PRESET_FILE}" >> "$tmp_path" || return 1
+    fi
+
+    cat >> "$tmp_path" <<EOF_BITCOIN_CONF_RPC
 
 # Strictly loopback-bound JSON-RPC authenticated via ephemeral .cookie
 rpcbind=127.0.0.1
@@ -225,7 +232,7 @@ rpcport=8332
 
 # Instant block notification to local ratum-gateway API
 blocknotify=${curl_q} -fsS --max-time 2 http://127.0.0.1:7152/NOTIFY >/dev/null 2>&1 || true
-EOF_BITCOIN_CONF_TAIL
+EOF_BITCOIN_CONF_RPC
   ) || {
     rm -f "$tmp_path"
     return 1
@@ -446,6 +453,9 @@ arc_write_state_env() {
       printf 'ARC_NODE_PAIR_CODE=%s\n' "$(_arc_sh_quote "${ARC_NODE_PAIR_CODE:-}")"
       printf 'ARC_NODE_STATUS_TOKEN=%s\n' "$(_arc_sh_quote "${ARC_NODE_STATUS_TOKEN:-}")"
       printf 'ARC_TELEMETRY_DISABLED=%s\n' "$(_arc_sh_quote "${ARC_TELEMETRY_DISABLED:-false}")"
+      printf 'ARC_TEMPLATE_PRESET=%s\n' "$(_arc_sh_quote "${ARC_TEMPLATE_PRESET:-arc-standard}")"
+      printf 'ARC_TEMPLATE_PRESET_NAME=%s\n' "$(_arc_sh_quote "${ARC_TEMPLATE_PRESET_NAME:-Arc Standard}")"
+      printf 'ARC_TEMPLATE_PRESET_FILE=%s\n' "$(_arc_sh_quote "${ARC_TEMPLATE_PRESET_FILE:-}")"
     } > "$tmp_path"
   ) || {
     rm -f "$tmp_path"

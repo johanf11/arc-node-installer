@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "arc-standard",
+  "name": "Arc Standard",
+  "description": "Default. Your Knots node builds the block with Arc weight limits and ordinary Knots relay policy.",
+  "bitcoin_conf": {
+    "corepolicy": "0",
+    "blockmaxweight": "785000",
+    "blockreservedweight": "66000"
+  }
+}

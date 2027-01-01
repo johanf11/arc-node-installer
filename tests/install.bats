@@ -11,8 +11,10 @@ setup() {
   . "${REPO_ROOT}/lib/hardware.sh"
   # shellcheck source=lib/checksums.sh
   . "${REPO_ROOT}/lib/checksums.sh"
-  # shellcheck source=lib/config_gen.sh
-  . "${REPO_ROOT}/lib/config_gen.sh"
+# shellcheck source=lib/config_gen.sh
+. "${REPO_ROOT}/lib/config_gen.sh"
+# shellcheck source=lib/presets.sh
+. "${REPO_ROOT}/lib/presets.sh"
   # shellcheck source=lib/service.sh
   . "${REPO_ROOT}/lib/service.sh"
   # shellcheck source=lib/tunnel.sh
@@ -352,6 +354,63 @@ file_mode() {
   [[ "$output" == *"placeholder"* ]]
   [[ "$output" == *"config/pools.json"* ]]
   [[ "$output" == *"profiles.arc_primary.pool_pubkey"* ]]
+}
+
+@test "template presets: each built-in preset writes valid Knots weight limits" {
+  local preset_id cfg
+  ARC_PRESET_DIR="${REPO_ROOT}/config/template-presets"
+  export ARC_PRESET_DIR
+  for preset_id in arc-standard core-default knots-filtered max-fees; do
+    cfg="${TEST_TMP}/${preset_id}"
+    run bash "${REPO_ROOT}/install.sh" --non-interactive --skip-download --no-launch \
+      --pool-mode solo --template-preset "$preset_id" \
+      --config-dir "$cfg" --address "$VALID_P2WPKH" --worker preset-rig
+    [ "$status" -eq 0 ]
+    grep -F "blockmaxweight=785000" "${cfg}/knots/bitcoin.conf" >/dev/null
+    grep -F "blockreservedweight=66000" "${cfg}/knots/bitcoin.conf" >/dev/null
+    grep -F "BEGIN TEMPLATE PRESET ${preset_id}" "${cfg}/knots/bitcoin.conf" >/dev/null
+    grep -F "ARC_TEMPLATE_PRESET='${preset_id}'" "${cfg}/config/state.env" >/dev/null
+  done
+  grep -F "corepolicy=1" "${TEST_TMP}/core-default/knots/bitcoin.conf" >/dev/null
+  grep -F "datacarriersize=42" "${TEST_TMP}/knots-filtered/knots/bitcoin.conf" >/dev/null
+  grep -F "minrelaytxfee=0.00000100" "${TEST_TMP}/max-fees/knots/bitcoin.conf" >/dev/null
+}
+
+@test "template presets: default selection is arc-standard and invalid ids fail" {
+  local cfg="${TEST_TMP}/preset-default"
+  run bash "${REPO_ROOT}/install.sh" --non-interactive --skip-download --no-launch \
+    --pool-mode solo --config-dir "$cfg" --address "$VALID_P2WPKH" --worker preset-rig
+  [ "$status" -eq 0 ]
+  grep -F "BEGIN TEMPLATE PRESET arc-standard" "${cfg}/knots/bitcoin.conf" >/dev/null
+  [[ "$output" == *"DATUM (your node builds your blocks) · Preset: Arc Standard"* ]]
+
+  run bash "${REPO_ROOT}/install.sh" --non-interactive --skip-download --no-launch \
+    --pool-mode solo --template-preset not-a-preset \
+    --config-dir "${TEST_TMP}/preset-bad" --address "$VALID_P2WPKH" --worker preset-rig
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Unknown template preset"* ]]
+}
+
+@test "template presets: custom path is accepted and arc-node preset set switches cleanly" {
+  local cfg="${TEST_TMP}/preset-custom"
+  local custom="${TEST_TMP}/custom.json"
+  cp "${REPO_ROOT}/config/template-presets/knots-filtered.json" "$custom"
+  run bash "${REPO_ROOT}/install.sh" --non-interactive --skip-download --no-launch \
+    --pool-mode solo --template-preset custom --template-config "$custom" \
+    --config-dir "$cfg" --address "$VALID_P2WPKH" --worker preset-rig
+  [ "$status" -eq 0 ]
+  grep -F "datacarriersize=42" "${cfg}/knots/bitcoin.conf" >/dev/null
+
+  run "${REPO_ROOT}/bin/arc-node" --config-dir "$cfg" preset set core-default --no-restart
+  [ "$status" -eq 0 ]
+  grep -F "BEGIN TEMPLATE PRESET core-default" "${cfg}/knots/bitcoin.conf" >/dev/null
+  grep -F "corepolicy=1" "${cfg}/knots/bitcoin.conf" >/dev/null
+  run "${REPO_ROOT}/bin/arc-node" --config-dir "$cfg" preset list
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"arc-standard"* ]]
+  run "${REPO_ROOT}/bin/arc-node" --config-dir "$cfg" status
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Preset: Core Default"* ]]
 }
 
 @test "install.sh: default pool install uses live pubkey from pools.json and leaves charity split off" {
@@ -1690,7 +1749,7 @@ EOF_MOCK
   grep -F 'Arc Node Installer.app' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
   grep -F 'Contents/Resources/install.sh' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
   grep -F 'tell application "Terminal"' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
-  grep -F '/bin/bash ./install.sh' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
+  grep -F '/bin/bash ./install.sh --template-preset arc-standard' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
   grep -F 'downloads and verifies Bitcoin Knots' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
   grep -F 'CFBundleIconFile' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
   grep -F '.VolumeIcon.icns' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null

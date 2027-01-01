@@ -89,6 +89,10 @@ _arc_load_libs() {
   . "${lib_dir}/checksums.sh"
   # shellcheck source=lib/config_gen.sh
   . "${lib_dir}/config_gen.sh"
+  if [ -f "${lib_dir}/presets.sh" ]; then
+    # shellcheck source=lib/presets.sh
+    . "${lib_dir}/presets.sh"
+  fi
   # shellcheck source=lib/service.sh
   . "${lib_dir}/service.sh"
   if [ -f "${lib_dir}/tunnel.sh" ]; then
@@ -253,6 +257,9 @@ _arc_load_state_env() {
       ARC_NODE_PAIR_CODE) ARC_NODE_PAIR_CODE="$val" ;;
       ARC_NODE_STATUS_TOKEN) ARC_NODE_STATUS_TOKEN="$val" ;;
       ARC_TELEMETRY_DISABLED) ARC_TELEMETRY_DISABLED="$val" ;;
+      ARC_TEMPLATE_PRESET) ARC_TEMPLATE_PRESET="$val" ;;
+      ARC_TEMPLATE_PRESET_NAME) ARC_TEMPLATE_PRESET_NAME="$val" ;;
+      ARC_TEMPLATE_PRESET_FILE) ARC_TEMPLATE_PRESET_FILE="$val" ;;
       *) ;;
     esac
   done < "$state_file"
@@ -307,6 +314,7 @@ Commands:
                                  Run 5-stage sovereign node & gateway diagnostics
   watch [--interval <sec>] [--once] [--no-push]
                                  Poll local gateway + Vercel stats & push status heartbeat
+  preset list|show|set           List, show, or switch the DATUM block-template preset
   switch-pool <arc|convoy|solo|custom> [options]
                                  Switch pool target atomically (zero lock-in)
     --pool-host <host>           Pool hostname (required for custom)
@@ -570,6 +578,7 @@ cmd_status() {
   fi
 
   printf '\n%s%s=== Arc Node Status (XBT Blake2b) ===%s\n' "$_C_BOLD" "$_C_ACCENT" "$_C_RESET"
+  printf '  Mode               : DATUM (your node builds your blocks) · Preset: %s\n' "${ARC_TEMPLATE_PRESET_NAME:-Arc Standard}"
   printf '  Mode / Profile     : %s / %s\n' "$ARC_MODE" "${ARC_PROFILE_NAME:-default}"
   printf '  Config Dir         : %s\n' "$ARC_CONFIG_DIR"
   printf '  Payout Address     : %s (%s)\n' "${ARC_ADDRESS:-unset}" "${ARC_ADDRESS_TYPE:-unknown}"
@@ -1010,6 +1019,95 @@ cmd_verify() {
     return 1
   fi
   _log_ok "All verification stages passed."
+  return 0
+}
+
+cmd_preset() {
+  local action="${1:-}"
+  local preset_id=""
+  local custom_file=""
+  local restart="true"
+
+  if [ "$#" -gt 0 ]; then
+    shift
+  fi
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --template-config)
+        [ "$#" -ge 2 ] || { _log_err "Missing value for --template-config"; return 1; }
+        custom_file="$2"; shift 2 ;;
+      --no-restart) restart="false"; shift ;;
+      *)
+        if [ -z "$preset_id" ]; then
+          preset_id="$1"; shift
+        else
+          _log_err "Unknown preset option: $1"
+          return 1
+        fi
+        ;;
+    esac
+  done
+
+  case "$action" in
+    list)
+      arc_preset_list
+      return 0
+      ;;
+    show)
+      [ -n "$preset_id" ] || { _log_err "Usage: arc-node preset show <id>"; return 1; }
+      arc_preset_show "$preset_id" "$custom_file"
+      return $?
+      ;;
+    set)
+      [ -n "$preset_id" ] || { _log_err "Usage: arc-node preset set <id> [--template-config <path>] [--no-restart]"; return 1; }
+      ;;
+    *)
+      _log_err "Usage: arc-node preset <list|show|set> [id]"
+      return 1
+      ;;
+  esac
+
+  if ! _arc_load_state_env; then
+    _log_err "No state.env found at ${ARC_CLI_STATE_ENV}. Run install.sh first."
+    return 1
+  fi
+  ARC_PRESET_DIR="${ARC_CLI_CFG_DIR}/template-presets"
+  export ARC_PRESET_DIR
+  if [ "$preset_id" = "custom" ]; then
+    [ -n "$custom_file" ] || custom_file="${ARC_CLI_CFG_DIR}/template-presets/custom.json"
+  fi
+  arc_preset_resolve "$preset_id" "$custom_file" || return 1
+  if [ "$preset_id" = "custom" ]; then
+    ( umask 077; mkdir -p "${ARC_CLI_CFG_DIR}/template-presets" ) || return 1
+    cp "$ARC_TEMPLATE_PRESET_FILE" "${ARC_CLI_CFG_DIR}/template-presets/custom.json" || return 1
+    chmod 0600 "${ARC_CLI_CFG_DIR}/template-presets/custom.json" || return 1
+    ARC_TEMPLATE_PRESET_FILE="${ARC_CLI_CFG_DIR}/template-presets/custom.json"
+    export ARC_TEMPLATE_PRESET_FILE
+  fi
+
+  export ARC_CONFIG_DIR ARC_MODE ARC_PRUNE_MB
+  export ARC_COOKIE_FILE="${ARC_CLI_KNOTS_DIR}/.cookie"
+  if [ -r "$ARC_CLI_BITCOIN_CONF" ]; then
+    ARC_DBCACHE_MB="$(awk -F= '$1 == "dbcache" { print $2; exit }' "$ARC_CLI_BITCOIN_CONF")"
+    ARC_PAR="$(awk -F= '$1 == "par" { print $2; exit }' "$ARC_CLI_BITCOIN_CONF")"
+    ARC_MAXMEMPOOL_MB="$(awk -F= '$1 == "maxmempool" { print $2; exit }' "$ARC_CLI_BITCOIN_CONF")"
+    ARC_MAXCONNECTIONS="$(awk -F= '$1 == "maxconnections" { print $2; exit }' "$ARC_CLI_BITCOIN_CONF")"
+    if grep -q '^txindex=1$' "$ARC_CLI_BITCOIN_CONF"; then
+      ARC_TXINDEX=1
+    else
+      ARC_TXINDEX=0
+    fi
+    export ARC_DBCACHE_MB ARC_PAR ARC_MAXMEMPOOL_MB ARC_MAXCONNECTIONS ARC_TXINDEX
+  fi
+  arc_write_bitcoin_conf "$ARC_CLI_BITCOIN_CONF" || return 1
+  arc_write_state_env "$ARC_CLI_STATE_ENV" || return 1
+  _log_ok "Template preset set to ${ARC_TEMPLATE_PRESET_NAME}."
+  printf '  Mode: DATUM (your node builds your blocks) · Preset: %s\n' "$ARC_TEMPLATE_PRESET_NAME"
+
+  if [ "$restart" = "true" ]; then
+    arc_service_action restart knots "$ARC_MODE" || _log_warn "Config updated, but Knots restart returned non-zero."
+    arc_service_action restart gateway "$ARC_MODE" || _log_warn "Config updated, but gateway restart returned non-zero."
+  fi
   return 0
 }
 
@@ -1619,6 +1717,7 @@ main() {
     rental-card) cmd_rental_card "${rest[@]+"${rest[@]}"}" ;;
     verify)      cmd_verify "${rest[@]+"${rest[@]}"}" ;;
     watch)       cmd_watch "${rest[@]+"${rest[@]}"}" ;;
+    preset)      cmd_preset "${rest[@]+"${rest[@]}"}" ;;
     switch-pool) cmd_switch_pool "${rest[@]+"${rest[@]}"}" ;;
     set-tunnel)  cmd_set_tunnel "${rest[@]+"${rest[@]}"}" ;;
     logs)        cmd_logs "${rest[@]+"${rest[@]}"}" ;;
