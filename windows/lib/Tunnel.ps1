@@ -1,0 +1,262 @@
+# windows/lib/Tunnel.ps1 - 3-tier spot-hash NAT reachability (outbound L4 TCP bridge
+# config, pure .NET TcpClient mining.subscribe Stratum probe, and external TCP probe).
+# Compatible with Windows PowerShell 5.1+ and PowerShell 7+. Safe to dot-source.
+
+if ($script:_ArcLibTunnelLoaded -eq $true) {
+    return
+}
+$script:_ArcLibTunnelLoaded = $true
+
+$script:ArcDefaultTunnelRelayHost = 'ingress.arcxbt.com'
+$script:ArcDefaultTunnelRelayPort = 7835
+
+function Test-ArcValidHost {
+    param(
+        [AllowEmptyString()]
+        [string]$HostName = ''
+    )
+    if ([string]::IsNullOrEmpty($HostName)) { return $false }
+    if ($HostName -cmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { return $true }
+    if ($HostName -cmatch '^\[[0-9A-Fa-f:.]+\]$') { return $true }
+    return $false
+}
+
+function Test-ArcValidPort {
+    param(
+        [AllowEmptyString()]
+        [string]$Port = ''
+    )
+    if ($Port -notmatch '^[0-9]+$') { return $false }
+    $p = 0
+    if (-not [int]::TryParse($Port, [ref]$p)) { return $false }
+    return ($p -ge 1 -and $p -le 65535)
+}
+
+function Test-ArcPrivateOrLocalHost {
+    param(
+        [AllowEmptyString()]
+        [string]$HostName = ''
+    )
+    if ([string]::IsNullOrEmpty($HostName)) { return $true }
+    if ($HostName.Contains('/') -or $HostName.Contains('\')) { return $true }
+
+    $low = $HostName.ToLowerInvariant()
+    if ($low -eq 'localhost' -or $low -eq 'localhost.' -or $low.EndsWith('.local') -or $low.StartsWith('<')) {
+        return $true
+    }
+    if ($low -match '^0\.[0-9]+\.[0-9]+\.[0-9]+$' -or
+        $low -match '^127\.' -or
+        $low -match '^10\.' -or
+        $low -match '^192\.168\.' -or
+        $low -match '^169\.254\.' -or
+        $low -match '^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.' -or
+        $low -match '^172\.(1[6-9]|2[0-9]|3[0-1])\.') {
+        return $true
+    }
+    if ($low -eq '::' -or $low -eq '[::]' -or $low -eq '::1' -or $low -eq '[::1]' -or
+        $low.StartsWith('::ffff:') -or $low.StartsWith('[::ffff:') -or
+        $low -match '^\[?(fc|fd)[0-9a-f]{2}:' -or
+        $low -match '^\[?fe80:') {
+        return $true
+    }
+    return $false
+}
+
+function Set-ArcTunnelConfig {
+    [CmdletBinding()]
+    param(
+        [string]$TunnelMode = 'none',
+        [AllowEmptyString()]
+        [string]$CustomEndpoint = '',
+        [string]$ConfigDir = '',
+        [string]$BinDir = '',
+        [int]$LocalStratumPort = 23334,
+        [switch]$DryRun
+    )
+
+    $cfgDir = Join-Path $ConfigDir 'config'
+    if ([string]::IsNullOrEmpty($BinDir)) {
+        $BinDir = Join-Path $ConfigDir 'bin'
+    }
+
+    switch ($TunnelMode) {
+        'none' {
+            return [PSCustomObject]@{
+                Mode     = 'none'
+                Endpoint = ''
+                Host     = ''
+                Port     = ''
+                Status   = 'disabled'
+            }
+        }
+        'custom' {
+            $colonIdx = $CustomEndpoint.LastIndexOf(':')
+            if ($colonIdx -lt 1) {
+                [Console]::Error.WriteLine('Tunnel error: custom mode requires <host:port> endpoint.')
+                return $null
+            }
+            $h = $CustomEndpoint.Substring(0, $colonIdx)
+            $p = $CustomEndpoint.Substring($colonIdx + 1)
+            if (-not (Test-ArcValidHost -HostName $h) -or -not (Test-ArcValidPort -Port $p)) {
+                [Console]::Error.WriteLine('Tunnel error: invalid custom endpoint (expected valid <host:port>).')
+                return $null
+            }
+            return [PSCustomObject]@{
+                Mode     = 'custom'
+                Endpoint = "${h}:${p}"
+                Host     = $h
+                Port     = $p
+                Status   = 'configured'
+            }
+        }
+        'auto' {
+            $relayHost = if (-not [string]::IsNullOrEmpty($env:ARC_TUNNEL_RELAY_HOST)) { $env:ARC_TUNNEL_RELAY_HOST } else { $script:ArcDefaultTunnelRelayHost }
+            $relayPort = if (-not [string]::IsNullOrEmpty($env:ARC_TUNNEL_RELAY_PORT)) { $env:ARC_TUNNEL_RELAY_PORT } else { [string]$script:ArcDefaultTunnelRelayPort }
+
+            if (-not (Test-ArcValidHost -HostName $relayHost) -or -not (Test-ArcValidPort -Port $relayPort)) {
+                [Console]::Error.WriteLine("Tunnel error: invalid relay host/port (${relayHost}:${relayPort}).")
+                return $null
+            }
+            if (-not (Test-ArcValidPort -Port ([string]$LocalStratumPort))) {
+                [Console]::Error.WriteLine("Tunnel error: invalid local Stratum port ($LocalStratumPort).")
+                return $null
+            }
+
+            if ($DryRun.IsPresent) {
+                return [PSCustomObject]@{
+                    Mode     = 'auto'
+                    Endpoint = ''
+                    Host     = $relayHost
+                    Port     = ''
+                    Status   = 'dry-run'
+                }
+            }
+
+            $tunnelConf = @(
+                '# Generated by arc-node-installer (outbound Layer-4 TCP Stratum bridge)',
+                '# Opaque TCP only: block template construction stays 100% local on Knots + ratum-gateway.',
+                "relay_host=$relayHost",
+                "relay_port=$relayPort",
+                'local_host=127.0.0.1',
+                "local_port=$LocalStratumPort",
+                ''
+            ) -join "`n"
+
+            Write-ArcPrivateUtf8File -Path (Join-Path $cfgDir 'tunnel.conf') -Content $tunnelConf
+
+            $tunnelExe = Join-Path $BinDir 'arc-tunnel.exe'
+            $status = if (Test-Path -LiteralPath $tunnelExe -PathType Leaf) { 'installed' } else { 'pending-relay' }
+            return [PSCustomObject]@{
+                Mode     = 'auto'
+                Endpoint = ''
+                Host     = $relayHost
+                Port     = ''
+                Status   = $status
+            }
+        }
+        default {
+            [Console]::Error.WriteLine("Tunnel error: invalid mode $TunnelMode (expected auto, custom, or none).")
+            return $null
+        }
+    }
+}
+
+function Test-ArcStratumLocal {
+    [CmdletBinding()]
+    param(
+        [string]$HostName = '127.0.0.1',
+        [int]$Port = 23334,
+        [int]$TimeoutSec = 3
+    )
+
+    if (-not (Test-ArcValidHost -HostName $HostName) -or ($Port -lt 1 -or $Port -gt 65535)) {
+        [Console]::Error.WriteLine("Stratum probe error: invalid host or port (${HostName}:${Port}).")
+        return $false
+    }
+    if ($TimeoutSec -lt 1 -or $TimeoutSec -gt 30) { $TimeoutSec = 3 }
+
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $async = $client.BeginConnect($HostName, $Port, $null, $null)
+        if (-not $async.AsyncWaitHandle.WaitOne($TimeoutSec * 1000, $false)) {
+            return $false
+        }
+        $client.EndConnect($async)
+        $client.ReceiveTimeout = $TimeoutSec * 1000
+        $client.SendTimeout = $TimeoutSec * 1000
+
+        $stream = $client.GetStream()
+        $payload = '{"id":1,"method":"mining.subscribe","params":["arc-node-installer/1.0"]}' + "`n"
+        $bytes = [System.Text.Encoding]::ASCII.GetBytes($payload)
+        $stream.Write($bytes, 0, $bytes.Length)
+        $stream.Flush()
+
+        $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::ASCII)
+        $line = $reader.ReadLine()
+        if (-not [string]::IsNullOrEmpty($line) -and $line.Contains('"result"')) {
+            return $true
+        }
+        return $false
+    } catch {
+        return $false
+    } finally {
+        try { $client.Close() } catch { $null = $_ }
+    }
+}
+
+function Test-ArcTcpExternal {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$HostName,
+        [Parameter(Mandatory = $true)]
+        [int]$Port,
+        [string]$ProbeUrl = '',
+        [int]$TimeoutSec = 5
+    )
+
+    if (-not (Test-ArcValidHost -HostName $HostName) -or ($Port -lt 1 -or $Port -gt 65535)) {
+        [Console]::Error.WriteLine("External probe error: invalid host or port (${HostName}:${Port}).")
+        return $false
+    }
+    if ($TimeoutSec -lt 1 -or $TimeoutSec -gt 30) { $TimeoutSec = 5 }
+
+    if (($env:ARC_ALLOW_LOCAL_EXTERNAL_PROBE -ne '1') -and (Test-ArcPrivateOrLocalHost -HostName $HostName)) {
+        [Console]::Error.WriteLine("External probe failed: $HostName is a private/loopback address and cannot be reached by MiningRigRentals or TideHash.")
+        return $false
+    }
+
+    if ([string]::IsNullOrEmpty($ProbeUrl) -and (-not [string]::IsNullOrEmpty($env:ARC_TCP_PROBE_URL))) {
+        $ProbeUrl = $env:ARC_TCP_PROBE_URL
+    }
+
+    if (-not [string]::IsNullOrEmpty($ProbeUrl)) {
+        if (-not $ProbeUrl.StartsWith('https://', [System.StringComparison]::OrdinalIgnoreCase)) {
+            [Console]::Error.WriteLine('External probe error: probe_url must use https://.')
+            return $false
+        }
+        try {
+            if (Get-Command Set-ArcTls12Protocol -ErrorAction SilentlyContinue) { Set-ArcTls12Protocol }
+            $sep = if ($ProbeUrl.Contains('?')) { '&' } else { '?' }
+            $resp = Invoke-RestMethod -Uri "${ProbeUrl}${sep}host=$HostName&port=$Port" -TimeoutSec $TimeoutSec -UseBasicParsing -ErrorAction Stop
+            if ($resp -and $resp.reachable -eq $true) { return $true }
+            return $false
+        } catch {
+            return $false
+        }
+    }
+
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $async = $client.BeginConnect($HostName, $Port, $null, $null)
+        if (-not $async.AsyncWaitHandle.WaitOne($TimeoutSec * 1000, $false)) {
+            return $false
+        }
+        $client.EndConnect($async)
+        return $true
+    } catch {
+        return $false
+    } finally {
+        try { $client.Close() } catch { $null = $_ }
+    }
+}
