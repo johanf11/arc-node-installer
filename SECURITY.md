@@ -18,7 +18,7 @@
    - All upstream archives (Bitcoin Knots `29.4.3.knots20260508` and `iohzrd/ratum` `v0.1.74`) are downloaded over HTTPS into an isolated `mktemp -d` directory and verified **strictly before extraction** against their pinned upstream publisher digests (`SHA-256` manifests published by Bitcoin Knots and `iohzrd/ratum`).
    - Any checksum mismatch aborts immediately with exit code `1`, prints the expected and actual digests, and removes temporary files. Nothing from the failed archive is installed.
    - Optional GPG signature verification (`BLAKE2BSUMS.asc` / upstream `SHA256SUMS.asc`) runs when `gpg` is installed.
-   - The macOS `ArcNodeInstaller.dmg` is currently unsigned and not notarized. Gatekeeper may require right-click → Open, **Privacy & Security → Open Anyway**, or `xattr -dr com.apple.quarantine ArcNodeInstaller.dmg`.
+   - The macOS `ArcNodeInstaller.dmg` is currently unsigned and not notarized. Gatekeeper may require right-click → Open, **Privacy & Security → Open Anyway**, or `xattr -dr com.apple.quarantine ArcNodeInstaller.dmg`. After the disk image opens, double-click **Arc Node Installer** to start the Terminal install script.
 
 4. **Least Privilege**
    - Local mode (`--mode local`) installs strictly inside `$HOME/.arcxbt/` (`0700` directories, `0600` config files) and never invokes `sudo`.

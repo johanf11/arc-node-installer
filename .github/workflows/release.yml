@@ -82,6 +82,14 @@ jobs:
         run: |
           bash scripts/build-dmg.sh --install dist/install.sh --out dist/ArcNodeInstaller.dmg --sums-dir dist
           test -f dist/ArcNodeInstaller.dmg
+          MNT="$(mktemp -d "${TMPDIR:-/tmp}/arcxbt-dmg-mnt.XXXXXX")"
+          hdiutil attach -nobrowse -mountpoint "$MNT" dist/ArcNodeInstaller.dmg >/dev/null
+          test -x "$MNT/Arc Node Installer.app/Contents/MacOS/ArcNodeInstaller"
+          test -x "$MNT/Install Arc Node.command"
+          test -x "$MNT/install.sh"
+          grep -F 'open -a Terminal' "$MNT/Arc Node Installer.app/Contents/MacOS/ArcNodeInstaller" >/dev/null
+          bash "$MNT/install.sh" --print-fingerprint
+          hdiutil detach "$MNT" >/dev/null
 
       - name: Upload DMG
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

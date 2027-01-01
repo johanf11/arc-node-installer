@@ -95,6 +95,18 @@ jobs:
             jq -e '.assets["ArcNodeInstaller.dmg"].sha256 | test("^[0-9a-f]{64}$")' checksums.json >/dev/null
             test -f ArcNodeInstaller.dmg
           )
+          MNT="$(mktemp -d "${TMPDIR:-/tmp}/arcxbt-dmg-mnt.XXXXXX")"
+          hdiutil attach -nobrowse -mountpoint "$MNT" dist/ArcNodeInstaller.dmg >/dev/null
+          test -x "$MNT/Arc Node Installer.app/Contents/MacOS/ArcNodeInstaller"
+          test -x "$MNT/Install Arc Node.command"
+          test -x "$MNT/install.sh"
+          grep -F 'open -a Terminal' "$MNT/Arc Node Installer.app/Contents/MacOS/ArcNodeInstaller" >/dev/null
+          grep -F './install.sh' "$MNT/Install Arc Node.command" >/dev/null
+          bash "$MNT/install.sh" --print-fingerprint
+          bash "$MNT/install.sh" --dry-run --non-interactive \
+            --address bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4 \
+            --worker ci-dmg
+          hdiutil detach "$MNT" >/dev/null
 
       - name: Smoke test standalone dist/install.sh (isolated dir + stdin pipe)
         run: |

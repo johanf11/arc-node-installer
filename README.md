@@ -39,7 +39,7 @@ The DMG is currently **unsigned and not notarized**. If Gatekeeper blocks it, ri
 xattr -dr com.apple.quarantine ArcNodeInstaller.dmg
 ```
 
-Then open **Install Arc Node.command** (right-click → Open the first time).
+Then double-click **Arc Node Installer**. Terminal opens and runs the install script, which downloads Bitcoin Knots and `ratum-gateway`. If Gatekeeper blocks the app, right-click **Arc Node Installer** and choose **Open**.
 
 ### Hash Security Fingerprint
 
