@@ -27,7 +27,7 @@ Read this file together with [`docs/DESIGN_AND_ARCHITECTURE.md`](docs/DESIGN_AND
 3. **Node Config Rules (`bitcoin.conf`)**: Always set `blockmaxweight=785000`, `blockreservedweight=66000`, `rpcbind=127.0.0.1`, `rpcallowip=127.0.0.1`, `rpcport=8332`. Never emit `txindex=1` when `prune > 0`.
 4. **Gateway Config Rules (`datum_gateway_config.json`)**: Match `iohzrd/ratum` `gateway/src/config.rs` verbatim (`bitcoind`, `stratum`, `mining`, `datum`, `api`, `logger`). Never generate `gateway.toml`. Bind `api.listen_addr` (`7152`) and `api.miner_listen_addr` (`8000`) strictly to `127.0.0.1`. Set `stratum.require_address_username: true`.
 5. **Coinbase Maturity Period**: `25,920` blocks (`~180.0` days nominal at `10.0 min` spacing / `~194.4` days at `10.8 min` observed) active from block `979,919` under Knots `29.4.3+`.
-6. **Pool Defaults**: Primary endpoint `datum.arcxbt.com:23335`, dashboard `https://pool-server.vercel.app`, flat pool fee `0.5%` (`50 bps`), optional zero-fork `0.5%` `~charity` split via `stratum.username_modifiers`. Refuse live pooled launch if `datum.pool_pubkey` is still `REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY`.
+6. **Pool Defaults**: Primary endpoint `datum.arcxbt.com:23335`, dashboard `https://pool-server.vercel.app`, pool fees: launch month (30 days from 2027-01-01) DATUM `0%` (`0 bps`) and hosted Stratum `1.00%` (`100 bps`); after launch month DATUM `1.00%` (`100 bps`) and hosted Stratum `1.50%` (`150 bps`). Optional zero-fork `0.5%` `~charity` split via `stratum.username_modifiers` is off by default. Refuse live pooled launch if `datum.pool_pubkey` is still `REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY`.
 7. **Spot-Hash & Hardware Accuracy**: Reference **MiningRigRentals (`Blake2B`)**, **TideHash**, and **RouteHash** and Sia-family Blake2b ASICs over `stratum+tcp://`. Never instruct users to point SHA-256 miners (Bitaxe, Antminer S19/S21) or NiceHash at XBT.
 
 ## Security & Shell Compatibility Rules
@@ -159,3 +159,7 @@ bash scripts/verify-release.sh --tag vX.Y.Z
 - Publish a release that lacks the DMG or fingerprint files.
 - Point the website at `johanf11` download URLs.
 - Treat matching `johanf11` and `buildquietly11` DMG hashes as required. Compare each DMG with that repo's own `SHA256SUMS`.
+
+## Shared ArcXBT context
+
+Before design, copy, product, or architecture work, read [github.com/johanf11/arc-brain](https://github.com/johanf11/arc-brain) (README first), and follow its [DESIGN.md](https://github.com/johanf11/arc-brain/blob/main/DESIGN.md) and [DECISIONS.md](https://github.com/johanf11/arc-brain/blob/main/DECISIONS.md). If arc-brain conflicts with the code, flag it.

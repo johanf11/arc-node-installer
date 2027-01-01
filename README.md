@@ -24,13 +24,13 @@ curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/downloa
 Direct download (stable filename on every tagged release):
 
 ```text
-https://github.com/johanf11/arc-node-installer/releases/latest/download/ArcNodeInstaller.dmg
+https://github.com/buildquietly11/arc-node-installer/releases/latest/download/ArcNodeInstaller.dmg
 ```
 
 Checksums for that DMG and every other release artifact are published in:
 
 ```text
-https://github.com/johanf11/arc-node-installer/releases/latest/download/SHA256SUMS
+https://github.com/buildquietly11/arc-node-installer/releases/latest/download/SHA256SUMS
 ```
 
 The DMG is currently **unsigned and not notarized**. ArcXBT is not an Apple Developer ID signer, so macOS may show **“Arc Node Installer” Not Opened**. If that happens:
