@@ -226,7 +226,7 @@ _print_economics_and_card() {
   Node & Gateway     : Bitcoin Knots ${ARC_KNOTS_VERSION} (Blake2b)
                        ratum-gateway v${ARC_RATUM_VERSION} (Block Template Sovereignty ON)
   Mode               : DATUM (your node builds your blocks) · Preset: ${ARC_TEMPLATE_PRESET_NAME:-Arc Standard}
-  Pool Mode          : ${ARC_POOL_MODE} (${ARC_POOL_HOST:-local-solo}:${ARC_POOL_PORT} · 1.00% flat fee in pool mode)
+  Pool Mode          : ${ARC_POOL_MODE} (${ARC_POOL_HOST:-local-solo}:${ARC_POOL_PORT} · $(arc_datum_fee_phrase "${ARC_POOL_MODE}"))
   Payout Address     : ${ARC_ADDRESS} (${ARC_ADDRESS_TYPE}, zero private keys stored)
   Coinbase Maturity  : 25,920 blocks (~180.0d nominal / ~194.4d obs., from #979,919)
 

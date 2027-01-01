@@ -1770,6 +1770,16 @@ EOF_MOCK
   fi
 }
 
+@test "pools.json: DATUM intro fee is 0 bps and the summary phrase has no end date" {
+  jq -e '.profiles.arc_primary.fee_bps == 0 and .profiles.arc_primary.fee_standard_bps == 100 and .profiles.arc_primary.fee_intro_ends == null' \
+    "${REPO_ROOT}/config/pools.json" >/dev/null
+  SCRIPT_DIR="${REPO_ROOT}"
+  run arc_datum_fee_phrase pool
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0.00% introductory DATUM pool fee (limited time · 1.00% standard)"* ]]
+  [[ "$output" != *"through"* ]]
+}
+
 @test "build-dmg.sh: refuses an output path that does not end in .dmg" {
   run bash "${REPO_ROOT}/scripts/build-dmg.sh" --install "${REPO_ROOT}/install.sh" --out "${TEST_TMP}/ArcNodeInstaller"
   [ "$status" -ne 0 ]

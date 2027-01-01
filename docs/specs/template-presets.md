@@ -29,7 +29,7 @@ The on-ramp starts with exactly two presets, each on its own port on `stratum.ar
 | `arc-standard` | `stratum.arcxbt.com:23334` | Arc-built template |
 | `knots-filtered` | `stratum.arcxbt.com:23337` | Arc-built template |
 
-Hosted `arc-standard` uses `stratum+tcp://stratum.arcxbt.com:23334`. Port `23336` is loopback-only on the pool host and stays closed. Local gateway Stratum on a miner laptop is also `23334`; that is a different machine, so sharing the number is fine. The DATUM pool stays `datum.arcxbt.com:23335`. `core-default`, `max-fees`, and custom presets are not offered on the hosted on-ramp at launch.
+Hosted `arc-standard` uses `stratum+tcp://stratum.arcxbt.com:23334`. These ports match `johanf11/Arc_Mining_MVP` PR #1. Local gateway Stratum on a miner laptop is also `23334`; that is a different machine, so sharing the number is fine. The DATUM pool stays `datum.arcxbt.com:23335`. Port `23336` is loopback-only on the pool host and stays closed. `knots-filtered` on `23337` is reserved until the pool host can serve a second template policy. `core-default`, `max-fees`, and custom presets are not offered on the hosted on-ramp at launch.
 
 `johanf11/Arc_Mining_MVP` builds this later. The upgrade path is: install this node, choose the same preset id locally, and point hash at the local gateway's Stratum port instead of the hosted endpoint. After that upgrade, the miner's own node builds the block.
 
@@ -97,7 +97,7 @@ arc-node preset set max-fees
 
 ## Open questions
 
-- DATUM fee discount: owner decision. Default is no discount. Pool fee stays the configured pool fee for DATUM and, later, for hosted Stratum unless the owner changes that.
+- DATUM fee: owner decided introductory `0` bps for DATUM miners, limited time, then `100` bps. Hosted Stratum stays `100` bps. `fee_intro_ends` stays unset until the owner picks a date.
 - Whether `knots-filtered` should stay at 42 bytes or use the Knots default of 83.
 
 ## What Arc_Mining_MVP needs

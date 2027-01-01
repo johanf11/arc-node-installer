@@ -466,3 +466,62 @@ arc_write_state_env() {
   mv -f "$tmp_path" "$output_path"
   return 0
 }
+
+_arc_pools_json_path() {
+  if [ -n "${ARC_CLI_POOLS_JSON:-}" ] && [ -r "${ARC_CLI_POOLS_JSON}" ]; then
+    printf '%s' "$ARC_CLI_POOLS_JSON"
+    return 0
+  fi
+  if [ -n "${ARC_CONFIG_DIR:-}" ] && [ -r "${ARC_CONFIG_DIR}/config/pools.json" ]; then
+    printf '%s' "${ARC_CONFIG_DIR}/config/pools.json"
+    return 0
+  fi
+  if [ -n "${SCRIPT_DIR:-}" ] && [ -r "${SCRIPT_DIR}/config/pools.json" ]; then
+    printf '%s' "${SCRIPT_DIR}/config/pools.json"
+    return 0
+  fi
+  return 1
+}
+
+_arc_pools_arc_primary_field() {
+  local key="$1"
+  local pools_file=""
+  pools_file="$(_arc_pools_json_path)" || return 1
+  awk -v key="$key" '
+    /"arc_primary"/ { in_arc=1 }
+    in_arc && $0 ~ "\"" key "\"" {
+      line=$0
+      sub(/^[^:]*:[[:space:]]*/, "", line)
+      gsub(/[",]/, "", line)
+      print line
+      exit
+    }
+  ' "$pools_file"
+}
+
+# Human fee phrase for DATUM pool summaries. Reads config/pools.json.
+# fee_bps is the fee the pool currently advertises. During the intro that is 0.
+arc_datum_fee_phrase() {
+  local pool_mode="${1:-pool}"
+  local fee_bps fee_standard fee_ends
+  if [ "$pool_mode" = "solo" ]; then
+    printf '%s' "0.00% pool fee in solo mode"
+    return 0
+  fi
+  fee_bps="$(_arc_pools_arc_primary_field fee_bps 2>/dev/null || true)"
+  fee_standard="$(_arc_pools_arc_primary_field fee_standard_bps 2>/dev/null || true)"
+  fee_ends="$(_arc_pools_arc_primary_field fee_intro_ends 2>/dev/null || true)"
+  [ -n "$fee_bps" ] || fee_bps="0"
+  [ -n "$fee_standard" ] || fee_standard="100"
+  if [ "$fee_bps" = "0" ]; then
+    if [ -n "$fee_ends" ] && [ "$fee_ends" != "null" ]; then
+      printf '0.00%% introductory DATUM pool fee (through %s · %s.%02d%% standard)' \
+        "$fee_ends" "$((fee_standard / 100))" "$((fee_standard % 100))"
+    else
+      printf '0.00%% introductory DATUM pool fee (limited time · %s.%02d%% standard)' \
+        "$((fee_standard / 100))" "$((fee_standard % 100))"
+    fi
+    return 0
+  fi
+  printf '%s.%02d%% DATUM pool fee' "$((fee_bps / 100))" "$((fee_bps % 100))"
+}
