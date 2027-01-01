@@ -29,14 +29,14 @@ Before changing user-facing copy, follow [`.agents/skills/arcxbt-design/SKILL.md
 3. **Node Config Rules (`bitcoin.conf`)**: Always set `blockmaxweight=785000`, `blockreservedweight=66000`, `rpcbind=127.0.0.1`, `rpcallowip=127.0.0.1`, `rpcport=8332`. Never emit `txindex=1` when `prune > 0`.
 4. **Gateway Config Rules (`datum_gateway_config.json`)**: Match `iohzrd/ratum` `gateway/src/config.rs` verbatim (`bitcoind`, `stratum`, `mining`, `datum`, `api`, `logger`). Never generate `gateway.toml`. Bind `api.listen_addr` (`7152`) and `api.miner_listen_addr` (`8000`) strictly to `127.0.0.1`. Set `stratum.require_address_username: true`.
 5. **Coinbase Maturity Period**: `25,920` blocks (`~180.0` days nominal at `10.0 min` spacing / `~194.4` days at `10.8 min` observed) active from block `979,919` under Knots `29.4.3+`.
-6. **Pool Defaults**: Primary endpoint `datum.arcxbt.com:23335`, dashboard `https://pool-server.vercel.app`. The fee schedule lives in `config/pools.json`: `launch_date` (null until set), `launch_month_days` `30`, launch month DATUM `0` / hosted Stratum `100` bps, after launch month DATUM `100` / hosted Stratum `150` bps. Summary text must show the post-launch fees. DATUM is the preferred path; hosted Stratum is the on-ramp and fallback. The optional zero-fork `0.5%` `~charity` split via `stratum.username_modifiers` stays separate and **off by default**. The live pool pubkey is a one-line swap in `config/pools.json` → `profiles.arc_primary.pool_pubkey`. Refuse live pooled launch if `datum.pool_pubkey` is still `REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY`.
+6. **Pool Defaults**: Primary endpoint `datum.arcxbt.com:23335`, dashboard `https://pool.arcxbt.com` (telemetry API `https://api.pool.arcxbt.com`). The fee schedule lives in `config/pools.json`: `launch_date` `2027-01-01`, `launch_month_days` `30` (`2027-01-01` to `2027-01-31`), launch month DATUM `0` / hosted Stratum `100` bps, after launch month DATUM `100` / hosted Stratum `150` bps. Summary text must show the post-launch fees. DATUM is the preferred path; hosted Stratum (`stratum.arcxbt.com:23334`, with `23336` loopback-only and `23337` reserved) is the on-ramp and fallback. The optional zero-fork `0.5%` `~charity` split via `stratum.username_modifiers` stays separate and **off by default**. The live 128-hex pool pubkey lives in `config/pools.json` → `profiles.arc_primary.pool_pubkey` (one-line swap for rotation). Refuse live pooled launch if `datum.pool_pubkey` is still `REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY`.
 7. **Spot-Hash & Hardware Accuracy**: Reference **MiningRigRentals (`Blake2B`)**, **TideHash**, and **RouteHash** and Sia-family Blake2b ASICs over `stratum+tcp://`. Never instruct users to point SHA-256 miners (Bitaxe, Antminer S19/S21) or NiceHash at XBT.
 
 ## Security & Shell Compatibility Rules
 
 - **Zero-Key Guarantee**: Accept only public Bitcoin BLAKE2b mainnet addresses (`bc1q...` Bech32, `bc1p...` Bech32m, `1...` P2PKH, `3...` P2SH) with full checksum verification (`--allow-legacy-xbt-prefix` for mock tests only). Reject WIF, `xprv`/`yprv`/`zprv`/`tprv`, 64-hex private keys, and seed phrases **without echoing or logging** the input.
 - **No Unnecessary Privilege**: `--mode local` runs unprivileged in `$HOME/.arcxbt/` (`0700` dirs, `0600` configs). Only `--mode vps` requires root.
-- **Verify Before Extract**: Stage downloads in `mktemp -d` and validate checksums before unpacking or installing. ArcXBT releases publish **`BLAKE2b-256` (`BLAKE2BSUMS`, `blake2b_256` in `checksums.json`) as the primary release integrity checksum** for `dist/install.sh` and companion web UIs (`arcxbt.ai.studio`, `pool-server.vercel.app`); **`SHA-256` (`SHA256SUMS`, `sha256` in `checksums.json`) is strictly secondary / under the hood** for verifying upstream Knots/`ratum` publisher manifests and stock macOS hosts lacking `b2sum`.
+- **Verify Before Extract**: Stage downloads in `mktemp -d` and validate checksums before unpacking or installing. ArcXBT releases publish **`BLAKE2b-256` (`BLAKE2BSUMS`, `blake2b_256` in `checksums.json`) as the primary release integrity checksum** for `dist/install.sh` and companion web UIs (`arcxbt.ai.studio`, `pool.arcxbt.com`); **`SHA-256` (`SHA256SUMS`, `sha256` in `checksums.json`) is strictly secondary / under the hood** for verifying upstream Knots/`ratum` publisher manifests and stock macOS hosts lacking `b2sum`.
 - **Bash 3.2+ Portable**: Target stock macOS `/bin/bash` (3.2.57). Avoid `declare -A`, `${var,,}` / `${var^^}` (use `tr '[:upper:]' '[:lower:]'`), `mapfile` / `readarray`, `|&`, `sed -i`, `readlink -f`, and `grep -P`. Never expand potentially empty arrays directly under `set -u` (use `"${arr[@]+"${arr[@]}"}"`).
 - **Paired Status Heartbeat (`ADR-009` — `--no-telemetry` & Zero-Secret Payload)**: When enabled (default unless `--no-telemetry`), `lib/status_push.sh` pushes strictly allowlisted, non-sensitive JSON status (`pair_code`, public `miner_address`, `worker_name`, Knots sync state, gateway connected flag, Stratum endpoint/tier, error code, `updated_at`) outbound over HTTPS (`--proto '=https' --proto-redir '=https'`) with a random `0600` bearer token (`ARC_NODE_STATUS_TOKEN`). NEVER send private keys, `.cookie`, `api.admin_password`, `bitcoin.conf`, local file paths, wallet balances, or unconsented LAN IPs. Disable browser auto-open under `--dry-run`, `--non-interactive`, or `--no-browser`.
 - **Open-Core GUI Contract & AGPL-3.0 Firewall (`ADR-010`)**: `arc-node status --json` MUST emit canonical `schema_version: 1` zero-secret JSON (pure-`awk`, zero `python3`, shared allowlist with `ADR-009`; `pair_code: null` and `telemetry_enabled: false` when `--no-telemetry` or unpaired). All GUIs and orchestrators (both open-source `johanf11/arc-node-gui` and proprietary ArcXBT commercial apps/SaaS) MUST invoke unmodified upstream `ratum-gateway` strictly as an external binary via `datum_gateway_config.json` and loopback HTTP (`127.0.0.1:7152`/`8000`) to preserve the MIT / AGPL-3.0 / Proprietary firewall.
@@ -124,23 +124,17 @@ Do not hand-edit published notes unless a required section is missing.
 
 ### Pool pubkey swap (one line)
 
-The live Arc Mining Pool public key is not available until `ratum-prime` generates it. Until then, `config/pools.json` keeps this placeholder:
+`config/pools.json` holds the live 128-hex `ratum-prime` public key at `profiles.arc_primary.pool_pubkey` (`pool_pubkey_status: "live"`). That file is the only operator edit when provisioning or rotating the key. `install.sh` reads the pubkey from `config/pools.json` (or from the copy embedded in the bundled `install.sh`). The pool endpoint stays `datum.arcxbt.com:23335` and the dashboard stays `https://pool.arcxbt.com`. The fee schedule lives in `config/pools.json` (`launch_date` `2027-01-01`, 30-day launch month: DATUM `0` bps, hosted Stratum `100` bps; after launch month: DATUM `100` bps, hosted Stratum `150` bps). Charity stays optional and off unless `--enable-charity-split` is passed; replace `optional_charity_split.address` only if that split will be offered.
 
-```text
-profiles.arc_primary.pool_pubkey = REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY
-```
-
-That file is the only operator edit. `install.sh` reads the pubkey from `config/pools.json` (or from the copy embedded in the bundled `install.sh`). The pool endpoint stays `datum.arcxbt.com:23335`. The pool fee stays `100` bps (`1.00%`). Charity stays optional and off unless `--enable-charity-split` is passed; replace `optional_charity_split.address` only if that split will be offered.
-
-When the real key exists:
+To rotate or update the key:
 
 1. Edit `config/pools.json` and replace only `profiles.arc_primary.pool_pubkey` with the 128-hex value.
-2. Optionally set `pool_pubkey_status` to `live`. Live pooled launch keys off the pubkey string, not this status field.
+2. Keep `pool_pubkey_status` set to `live`. Live pooled launch keys off the pubkey string, not this status field.
 3. Run `bash tests/verify_config.sh` and `bats tests/install.bats`.
 4. Merge the change to `main`.
 5. Cut the next release with `bash scripts/release-next.sh` so the published installer and DMG contain the new key.
 
-A live pooled install fails immediately if the placeholder is still present. `--dry-run` prints a warning and continues. Solo mode does not need the pool pubkey.
+A live pooled install fails immediately if the `REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY` placeholder is used. `--dry-run` prints a warning and continues. Solo mode does not need the pool pubkey.
 
 ### Pre-release checklist
 

@@ -10,7 +10,7 @@ if [ "${_ARC_LIB_STATUS_PUSH_LOADED:-0}" = "1" ]; then
 fi
 _ARC_LIB_STATUS_PUSH_LOADED=1
 
-ARC_DEFAULT_DASHBOARD_URL="https://pool-server.vercel.app"
+ARC_DEFAULT_DASHBOARD_URL="https://pool.arcxbt.com"
 export ARC_DEFAULT_DASHBOARD_URL
 
 # Pure-awk JSON string escaper (identical under Bash 3.2 / shopt -s compat32).

@@ -97,7 +97,7 @@ arc-node preset set max-fees
 
 ## Open questions
 
-- Fees: launch month is 30 days from `launch_date`. Launch month: DATUM `0` bps, hosted Stratum `100` bps. After: DATUM `100` bps, hosted Stratum `150` bps. Leave `launch_date` unset until the owner picks it.
+- Fees: launch month is 30 days from `launch_date` (`2027-01-01` to `2027-01-31`). Launch month: DATUM `0` bps, hosted Stratum `100` bps. After: DATUM `100` bps, hosted Stratum `150` bps.
 - Whether `knots-filtered` should stay at 42 bytes or use the Knots default of 83.
 
 ## What Arc_Mining_MVP needs

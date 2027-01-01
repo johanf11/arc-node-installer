@@ -30,7 +30,7 @@
     "pool_host": "datum.arcxbt.com",
     "pool_port": 23335,
     "pool_pubkey": "REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY",
-    "pool_url": "https://pool-server.vercel.app",
+    "pool_url": "https://pool.arcxbt.com",
     "fallback_pools": [],
     "pool_pass_workers": true,
     "pool_pass_full_users": true,

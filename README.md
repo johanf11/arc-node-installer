@@ -132,7 +132,7 @@ arc-node set-tunnel --clear
 - **Native Blake2b Stack**: Pins verified **Bitcoin Knots `29.4.3.knots20260508`** and **`iohzrd/ratum` `v0.1.74` (`ratum-gateway`)** binaries. Release integrity leads with **`BLAKE2BSUMS`**, and **`SHA256SUMS`** lists a SHA-256 for every release artifact (including `ArcNodeInstaller.dmg`). The installer prints a short **Hash Security Fingerprint** you can compare with the Release page or arcxbt.com.
 - **Loopback Isolation**: Binds JSON-RPC (`127.0.0.1:8332`) and gateway APIs (`127.0.0.1:7152`, `127.0.0.1:8000`) strictly to loopback with ephemeral `.cookie` authentication.
 - **Zero Lock-In**: Defaults to **Arc Mining Pool** (`datum.arcxbt.com:23335`) while keeping third-party DATUM pools and 0%-fee Solo mode one local command away (`arc-node switch-pool`).
-- **Paired Read-Only Dashboard**: Monitor sync, templates, and Stratum readiness on [`https://pool-server.vercel.app/my-node`](https://pool-server.vercel.app/my-node) (`--no-telemetry` disables all outbound status pushes).
+- **Paired Read-Only Dashboard**: Monitor sync, templates, and Stratum readiness on [`https://pool.arcxbt.com/my-node`](https://pool.arcxbt.com/my-node) (`--no-telemetry` disables all outbound status pushes).
 - **Technical Docs**: Full guides at [`https://www.arcxbt.com/docs`](https://www.arcxbt.com/docs).
 
 ---

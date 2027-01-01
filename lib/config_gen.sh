@@ -258,7 +258,7 @@ arc_write_gateway_config() {
   local pool_host="${ARC_POOL_HOST:-datum.arcxbt.com}"
   local pool_port="${ARC_POOL_PORT:-23335}"
   local pool_pubkey="${ARC_POOL_PUBKEY:-$ARC_PLACEHOLDER_POOL_PUBKEY}"
-  local pool_url="${ARC_POOL_URL:-${ARC_DASHBOARD_URL:-https://pool-server.vercel.app}}"
+  local pool_url="${ARC_POOL_URL:-${ARC_DASHBOARD_URL:-https://pool.arcxbt.com}}"
   local pooled_mining_only="true"
   local enable_charity="${ARC_ENABLE_CHARITY_SPLIT:-false}"
   local charity_address="${ARC_CHARITY_ADDRESS:-}"
@@ -438,7 +438,7 @@ arc_write_state_env() {
       printf 'ARC_POOL_HOST=%s\n' "$(_arc_sh_quote "${ARC_POOL_HOST-}")"
       printf 'ARC_POOL_PORT=%s\n' "$(_arc_sh_quote "${ARC_POOL_PORT:-23335}")"
       printf 'ARC_POOL_URL=%s\n' "$(_arc_sh_quote "${ARC_POOL_URL-}")"
-      printf 'ARC_DASHBOARD_URL=%s\n' "$(_arc_sh_quote "${ARC_DASHBOARD_URL:-https://pool-server.vercel.app}")"
+      printf 'ARC_DASHBOARD_URL=%s\n' "$(_arc_sh_quote "${ARC_DASHBOARD_URL:-https://pool.arcxbt.com}")"
       printf 'ARC_ENABLE_CHARITY_SPLIT=%s\n' "$(_arc_sh_quote "${ARC_ENABLE_CHARITY_SPLIT:-false}")"
       printf 'ARC_CHARITY_ADDRESS=%s\n' "$(_arc_sh_quote "${ARC_CHARITY_ADDRESS:-}")"
       printf 'ARC_TUNNEL_MODE=%s\n' "$(_arc_sh_quote "${ARC_TUNNEL_MODE:-auto}")"
@@ -486,20 +486,31 @@ _arc_pools_json_path() {
 _arc_pools_arc_primary_field() {
   local key="$1"
   local pools_file=""
-  pools_file="$(_arc_pools_json_path)" || return 1
-  awk -v key="$key" '
-    /"arc_primary"/ { in_arc=1 }
-    in_arc && $0 ~ "\"" key "\"" {
-      line=$0
-      sub(/^[^:]*:[[:space:]]*/, "", line)
-      gsub(/[",]/, "", line)
-      print line
-      exit
-    }
-  ' "$pools_file"
+  if pools_file="$(_arc_pools_json_path)"; then
+    awk -v key="$key" '
+      /"arc_primary"/ { in_arc=1 }
+      in_arc && $0 ~ "\"" key "\"" {
+        line=$0
+        sub(/^[^:]*:[[:space:]]*/, "", line)
+        gsub(/[",[:space:]]/, "", line)
+        print line
+        exit
+      }
+    ' "$pools_file"
+    return 0
+  fi
+  if type _arc_read_embedded_pools_field >/dev/null 2>&1; then
+    _arc_read_embedded_pools_field "$key"
+    return $?
+  fi
+  return 1
 }
 
 _arc_utc_today() {
+  if [ -n "${ARC_TEST_UTC_TODAY:-}" ]; then
+    printf '%s' "$ARC_TEST_UTC_TODAY"
+    return 0
+  fi
   date -u +%Y-%m-%d
 }
 

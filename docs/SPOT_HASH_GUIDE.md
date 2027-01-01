@@ -93,7 +93,7 @@ If you own physical Blake2b hardware on your home network, you do not need an ex
 
 ## 7. Zero Lock-In Pool Switching & Live Verification
 
-- **Check live dashboard:** `https://pool-server.vercel.app/?miner=<YOUR_XBT_ADDRESS>`
+- **Check live dashboard:** `https://pool.arcxbt.com/?miner=<YOUR_XBT_ADDRESS>`
 - **Stream live gateway logs:** `arc-node logs gateway`
 - **Switch to sovereign solo mining anytime:**
   ```bash

@@ -337,7 +337,7 @@ file_mode() {
   [[ "$output" == *"stratum+tcp://stratum.arcxbt.com:23334"* ]]
   [[ "$output" == *"Failover only — skips DATUM, Arc builds the block, billed at the Stratum rate."* ]]
   [[ "$output" == *"25,920 blocks"* ]]
-  [[ "$output" == *"https://pool-server.vercel.app/?miner=${VALID_P2WPKH}"* ]]
+  [[ "$output" == *"https://pool.arcxbt.com/?miner=${VALID_P2WPKH}"* ]]
 }
 
 @test "install.sh: rejects secret passed to --address without echoing it" {
@@ -981,7 +981,7 @@ EOF_MOCK_CURL
   ARC_MOCK_ARGS_LOG="$log_args" \
   ARC_MOCK_HDR_LOG="$log_hdr" \
   ARC_MOCK_BODY_LOG="$log_body" \
-    run arc_push_node_status "https://pool-server.vercel.app"
+    run arc_push_node_status "https://pool.arcxbt.com"
   [ "$status" -eq 0 ]
   [ ! -e "$log_args" ]
 
@@ -996,13 +996,13 @@ EOF_MOCK_CURL
   ARC_MOCK_ARGS_LOG="$log_args" \
   ARC_MOCK_HDR_LOG="$log_hdr" \
   ARC_MOCK_BODY_LOG="$log_body" \
-    run arc_push_node_status "https://pool-server.vercel.app"
+    run arc_push_node_status "https://pool.arcxbt.com"
   [ "$status" -eq 0 ]
   [[ "$output" != *"$tok"* ]]
   [ -f "$log_args" ]
   grep -Fq -- "--proto" "$log_args"
   grep -Fq -- "=https" "$log_args"
-  grep -Fq -- "https://pool-server.vercel.app/api/node-status" "$log_args"
+  grep -Fq -- "https://pool.arcxbt.com/api/node-status" "$log_args"
   if grep -Fq "$tok" "$log_args"; then
     return 1
   fi
@@ -1021,7 +1021,7 @@ EOF_MOCK_CURL
   ARC_MOCK_ARGS_LOG="$log_args" \
   ARC_MOCK_HDR_LOG="$log_hdr" \
   ARC_MOCK_BODY_LOG="$log_body" \
-    run arc_push_node_status "https://pool-server.vercel.app"
+    run arc_push_node_status "https://pool.arcxbt.com"
   [ "$status" -eq 0 ]
   [[ "$output" != *"$tok"* ]]
 }
@@ -1037,29 +1037,29 @@ EOF_OPEN
 
   # Dry-run: prints URL, never opens browser
   ARC_DRY_RUN="true" ARC_INTERACTIVE="true" ARC_TEST_BROWSER_CMD="$mock_open" \
-    run arc_open_dashboard_url "ARC-7K2M" "https://pool-server.vercel.app" "false"
+    run arc_open_dashboard_url "ARC-7K2M" "https://pool.arcxbt.com" "false"
   [ "$status" -eq 0 ]
-  [ "$output" = "https://pool-server.vercel.app/my-node?code=ARC-7K2M" ]
+  [ "$output" = "https://pool.arcxbt.com/my-node?code=ARC-7K2M" ]
   [ ! -e "$open_log" ]
 
   # --no-browser: prints URL, never opens browser
   ARC_DRY_RUN="false" ARC_NO_BROWSER="true" ARC_INTERACTIVE="true" ARC_TEST_BROWSER_CMD="$mock_open" \
-    run arc_open_dashboard_url "ARC-7K2M" "https://pool-server.vercel.app" "false"
+    run arc_open_dashboard_url "ARC-7K2M" "https://pool.arcxbt.com" "false"
   [ "$status" -eq 0 ]
   [ ! -e "$open_log" ]
 
   # --non-interactive: prints URL, never opens browser
   ARC_DRY_RUN="false" ARC_NO_BROWSER="false" ARC_NON_INTERACTIVE="true" ARC_TEST_BROWSER_CMD="$mock_open" \
-    run arc_open_dashboard_url "ARC-7K2M" "https://pool-server.vercel.app" "false"
+    run arc_open_dashboard_url "ARC-7K2M" "https://pool.arcxbt.com" "false"
   [ "$status" -eq 0 ]
   [ ! -e "$open_log" ]
 
   # Explicit force_open=true (arc-node link --open): opens browser
   ARC_DRY_RUN="false" ARC_NO_BROWSER="false" ARC_NON_INTERACTIVE="false" ARC_TEST_BROWSER_CMD="$mock_open" \
-    arc_open_dashboard_url "ARC-7K2M" "https://pool-server.vercel.app" "true" >/dev/null
+    arc_open_dashboard_url "ARC-7K2M" "https://pool.arcxbt.com" "true" >/dev/null
   sleep 0.2
   [ -f "$open_log" ]
-  grep -Fq "https://pool-server.vercel.app/my-node?code=ARC-7K2M" "$open_log"
+  grep -Fq "https://pool.arcxbt.com/my-node?code=ARC-7K2M" "$open_log"
 }
 
 @test "status_push.sh: _arc_json_escape and arc_build_status_payload work under shopt -s compat32" {
@@ -1145,7 +1145,7 @@ EOF_PROBE_CURL
   chmod 0755 "$mock_curl"
 
   ARC_TEST_CURL_BIN="$mock_curl" \
-    run arc_probe_tcp_external "203.0.113.10" "23334" "https://pool-server.vercel.app/api/probe-tcp" 3
+    run arc_probe_tcp_external "203.0.113.10" "23334" "https://pool.arcxbt.com/api/probe-tcp" 3
   [ "$status" -eq 0 ]
 
   # Non-HTTPS probe_url must be rejected
@@ -1186,7 +1186,7 @@ EOF_M3_CURL
   ARC_TEST_CURL_BIN="$mock_curl" ARC_M3_CURL_LOG="$curl_log" \
     run "${m3_dir}/bin/arc-node" --config-dir "$m3_dir" link
   [ "$status" -eq 0 ]
-  [[ "$output" == *"https://pool-server.vercel.app/my-node?code=ARC-"* ]]
+  [[ "$output" == *"https://pool.arcxbt.com/my-node?code=ARC-"* ]]
   [[ "$output" != *"$saved_tok"* ]]
   grep -Fq "/api/node-status" "$curl_log"
 
@@ -1338,11 +1338,11 @@ EOF_M3_CURL
   [ "$status" -ne 0 ]
   run env ARC_DRY_RUN=true bash -c 'source "$1"; arc_open_dashboard_url "ARC-7K2M" "http://evil.example" "false"' _ "${REPO_ROOT}/lib/status_push.sh"
   [ "$status" -ne 0 ]
-  run env ARC_DRY_RUN=true bash -c 'source "$1"; arc_open_dashboard_url "evil&x=1" "https://pool-server.vercel.app" "false"' _ "${REPO_ROOT}/lib/status_push.sh"
+  run env ARC_DRY_RUN=true bash -c 'source "$1"; arc_open_dashboard_url "evil&x=1" "https://pool.arcxbt.com" "false"' _ "${REPO_ROOT}/lib/status_push.sh"
   [ "$status" -ne 0 ]
-  run env ARC_DRY_RUN=true bash -c 'source "$1"; arc_open_dashboard_url "ARC-7K2M" "https://pool-server.vercel.app" "false"' _ "${REPO_ROOT}/lib/status_push.sh"
+  run env ARC_DRY_RUN=true bash -c 'source "$1"; arc_open_dashboard_url "ARC-7K2M" "https://pool.arcxbt.com" "false"' _ "${REPO_ROOT}/lib/status_push.sh"
   [ "$status" -eq 0 ]
-  [ "$output" = "https://pool-server.vercel.app/my-node?code=ARC-7K2M" ]
+  [ "$output" = "https://pool.arcxbt.com/my-node?code=ARC-7K2M" ]
 }
 
 @test "arc-node status --json: emits ADR-010 schema_version 1 in paired & --no-telemetry modes with zero secrets/paths" {
@@ -1774,7 +1774,8 @@ EOF_MOCK
 
 @test "pools.json: launch-month schedule is mirrored and the summary names post-launch fees" {
   jq -e '
-    .profiles.arc_primary.launch_date == null and
+    .profiles.arc_primary.pool_url == "https://pool.arcxbt.com" and
+    .profiles.arc_primary.launch_date == "2027-01-01" and
     .profiles.arc_primary.launch_month_days == 30 and
     .profiles.arc_primary.datum_launch_fee_bps == 0 and
     .profiles.arc_primary.datum_standard_fee_bps == 100 and
@@ -1782,12 +1783,16 @@ EOF_MOCK
     .profiles.arc_primary.stratum_standard_fee_bps == 150
   ' "${REPO_ROOT}/config/pools.json" >/dev/null
   SCRIPT_DIR="${REPO_ROOT}"
-  run arc_datum_fee_phrase pool
+  ARC_TEST_UTC_TODAY="2027-01-15" run arc_datum_fee_phrase pool
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Launch month: 0.00% DATUM"* ]]
+  [[ "$output" == *"Launch month: 0.00% DATUM (from 2027-01-01, 30 days)"* ]]
   [[ "$output" == *"after launch month 1.00% DATUM"* ]]
   [[ "$output" == *"hosted Stratum 1.00% now, 1.50% after"* ]]
-  [[ "$output" == *"date not set"* ]]
+
+  ARC_TEST_UTC_TODAY="2027-02-01" run arc_datum_fee_phrase pool
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"1.00% DATUM pool fee"* ]]
+  [[ "$output" == *"hosted Stratum 1.50%"* ]]
 }
 
 @test "build-dmg.sh: refuses an output path that does not end in .dmg" {

@@ -75,10 +75,11 @@ jq -e '
   .network.coinbase_maturity_blocks == 25920 and
   .profiles.arc_primary.pool_host == "datum.arcxbt.com" and
   .profiles.arc_primary.pool_port == 23335 and
+  .profiles.arc_primary.pool_url == "https://pool.arcxbt.com" and
   .profiles.arc_primary.pool_pubkey_status == "live" and
   (.profiles.arc_primary.pool_pubkey | test("^[0-9a-fA-F]{128}$")) and
   .profiles.arc_primary.fee_bps == 0 and
-  .profiles.arc_primary.launch_date == null and
+  .profiles.arc_primary.launch_date == "2027-01-01" and
   .profiles.arc_primary.launch_month_days == 30 and
   .profiles.arc_primary.datum_launch_fee_bps == 0 and
   .profiles.arc_primary.datum_standard_fee_bps == 100 and
@@ -128,7 +129,7 @@ A_DIR="${TMP_ROOT}/scenario-a"
   export ARC_POOL_HOST="datum.arcxbt.com"
   export ARC_POOL_PORT="23335"
   export ARC_POOL_PUBKEY="$TEST_PUBKEY"
-  export ARC_DASHBOARD_URL="https://pool-server.vercel.app"
+  export ARC_DASHBOARD_URL="https://pool.arcxbt.com"
   export ARC_ENABLE_CHARITY_SPLIT="false"
   export ARC_CHARITY_ADDRESS=""
   export ARC_STRATUM_LISTEN_ADDR="127.0.0.1"

@@ -97,7 +97,7 @@ Options:
   --pool-pubkey <128-hex>           Arc Pool ratum-prime public key (128 hex chars)
   --enable-charity-split            Enable optional zero-fork 0.5% ~charity modifier (off by default)
   --charity-address <addr>          Override charity receiving address
-  --dashboard-url <url>             Default: https://pool-server.vercel.app
+  --dashboard-url <url>             Default: https://pool.arcxbt.com
   --tunnel <auto|none|custom>       Spot-hash NAT traversal mode
   --tunnel-endpoint <host:port>     Required when --tunnel custom
   --runtime <native|docker>         Default: native (verified static binaries)
@@ -384,7 +384,7 @@ main() {
   local pool_pubkey=""
   local enable_charity="false"
   local charity_address=""
-  local dashboard_url="https://pool-server.vercel.app"
+  local dashboard_url="https://pool.arcxbt.com"
   local tunnel_mode=""
   local tunnel_endpoint=""
   local runtime="native"
