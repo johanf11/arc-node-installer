@@ -6,9 +6,21 @@ setup() {
 }
 
 @test "next-release-tag increments the latest stable patch" {
-  run bash "${REPO_ROOT}/scripts/next-release-tag.sh"
+  TAG_REPO="$(mktemp -d "${TMPDIR:-/tmp}/arcxbt-tag.XXXXXX")"
+  git -C "$TAG_REPO" init -q
+  git -C "$TAG_REPO" config user.email "ci@example.com"
+  git -C "$TAG_REPO" config user.name "CI"
+  printf 'seed\n' > "${TAG_REPO}/README"
+  git -C "$TAG_REPO" add README
+  git -C "$TAG_REPO" commit -q -m "seed"
+  git -C "$TAG_REPO" tag v1.0.4
+  git -C "$TAG_REPO" tag v1.0.5
+  git -C "$TAG_REPO" tag v1.0.0-rc.1
+  cp "${REPO_ROOT}/scripts/next-release-tag.sh" "${TAG_REPO}/next-release-tag.sh"
+  run bash -c "cd \"$TAG_REPO\" && bash ./next-release-tag.sh"
+  rm -rf "$TAG_REPO"
   [ "$status" -eq 0 ]
-  [[ "$output" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+  [ "$output" = "v1.0.6" ]
 }
 
 @test "next-release-tag increments an explicit predecessor" {
