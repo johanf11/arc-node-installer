@@ -154,6 +154,8 @@ _read_default_pool_pubkey() {
   if [ -n "$SCRIPT_DIR" ] && [ -r "${SCRIPT_DIR}/config/pools.json" ]; then
     if command -v jq >/dev/null 2>&1; then
       val="$(jq -r '.profiles.arc_primary.pool_pubkey // empty' "${SCRIPT_DIR}/config/pools.json" 2>/dev/null || true)"
+    else
+      val="$(awk '/"arc_primary"/{in_arc=1} in_arc && /"pool_pubkey"/{split($0,a,"\""); print a[4]; exit}' "${SCRIPT_DIR}/config/pools.json" 2>/dev/null || true)"
     fi
   elif type _arc_read_embedded_pools_field >/dev/null 2>&1; then
     val="$(_arc_read_embedded_pools_field pool_pubkey 2>/dev/null || true)"

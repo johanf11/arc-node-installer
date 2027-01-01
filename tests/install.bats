@@ -346,6 +346,7 @@ file_mode() {
 @test "install.sh: blocks live pooled launch when pool_pubkey is still staging placeholder" {
   local cfg_dir="${TEST_TMP}/blocked"
   run bash "${REPO_ROOT}/install.sh" --non-interactive --skip-download --no-launch \
+    --pool-mode pool --pool-pubkey "REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY" \
     --config-dir "$cfg_dir" --address "$VALID_P2WPKH" --worker test-rig
   [ "$status" -ne 0 ]
   [[ "$output" == *"placeholder"* ]]
@@ -353,15 +354,19 @@ file_mode() {
   [[ "$output" == *"profiles.arc_primary.pool_pubkey"* ]]
 }
 
-@test "install.sh: default pool install leaves charity split off" {
+@test "install.sh: default pool install uses live pubkey from pools.json and leaves charity split off" {
   local pool_dir="${TEST_TMP}/pool-default"
+  local live_pk
+  live_pk="$(jq -r '.profiles.arc_primary.pool_pubkey' "${REPO_ROOT}/config/pools.json")"
   run bash "${REPO_ROOT}/install.sh" --non-interactive --skip-download --no-launch \
-    --pool-mode pool --pool-pubkey "$VALID_PUBKEY" \
+    --pool-mode pool \
     --config-dir "$pool_dir" --address "$VALID_P2WPKH" --worker pool-rig
   [ "$status" -eq 0 ]
   [[ "$output" != *"~charity"* ]]
-  jq -e '.stratum.username_modifiers == null or (.stratum.username_modifiers | length) == 0' \
-    "${pool_dir}/config/datum_gateway_config.json" >/dev/null
+  jq -e --arg pk "$live_pk" '
+    .datum.pool_pubkey == $pk and
+    (.stratum.username_modifiers == null or (.stratum.username_modifiers | length) == 0)
+  ' "${pool_dir}/config/datum_gateway_config.json" >/dev/null
 }
 
 @test "install.sh: --no-launch --pool-mode solo writes 0700/0600 configs cleanly" {
@@ -650,10 +655,24 @@ file_mode() {
     .api.admin_password == $pw
   ' "${sp_dir}/config/datum_gateway_config.json" >/dev/null
 
-  # Refuses switching to arc when pools.json still has placeholder pubkey and no --pool-pubkey given
-  run "${sp_dir}/bin/arc-node" --config-dir "$sp_dir" switch-pool arc --no-restart
+  # Refuses switching to arc when placeholder pubkey is supplied
+  run "${sp_dir}/bin/arc-node" --config-dir "$sp_dir" switch-pool arc \
+    --pool-pubkey "REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY" --no-restart
   [ "$status" -ne 0 ]
   [[ "$output" == *"placeholder"* ]]
+
+  # Switching to arc without --pool-pubkey uses the live 128-hex key from pools.json
+  local live_pk
+  live_pk="$(jq -r '.profiles.arc_primary.pool_pubkey' "${REPO_ROOT}/config/pools.json")"
+  run "${sp_dir}/bin/arc-node" --config-dir "$sp_dir" switch-pool arc --no-restart
+  [ "$status" -eq 0 ]
+  jq -e --arg pk "$live_pk" --arg pw "$orig_pw" '
+    .datum.pooled_mining_only == true and
+    .datum.pool_host == "datum.arcxbt.com" and
+    .datum.pool_port == 23335 and
+    .datum.pool_pubkey == $pk and
+    .api.admin_password == $pw
+  ' "${sp_dir}/config/datum_gateway_config.json" >/dev/null
 
   # Switch to custom with explicit 128-hex pubkey
   run "${sp_dir}/bin/arc-node" --config-dir "$sp_dir" switch-pool custom \
