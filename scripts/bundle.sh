@@ -23,7 +23,7 @@ OUT_DIR="${REPO_ROOT}/dist"
 RELEASE_VERSION="${ARC_RELEASE_VERSION:-}"
 
 # Ordered library list matching install.sh and bin/arc-node dependency order.
-LIBS="address.sh hardware.sh checksums.sh config_gen.sh service.sh tunnel.sh status_push.sh"
+LIBS="address.sh hardware.sh checksums.sh config_gen.sh presets.sh service.sh tunnel.sh status_push.sh"
 
 _usage() {
   cat <<'EOF_USAGE'
@@ -260,14 +260,32 @@ _assert_no_sentinel "${REPO_ROOT}/bin/arc-node" "$CLI_SENTINEL"
   printf '  mv -f "$tmp_path" "$dest_path" || { rm -f "$tmp_path"; return 1; }\n'
   printf '}\n\n'
 
+  printf '_arc_write_embedded_presets() {\n'
+  printf '  local dest_dir="${1:-}"\n'
+  printf '  local preset_name\n'
+  printf '  [ -n "$dest_dir" ] || return 1\n'
+  printf '  ( umask 077; mkdir -p "$dest_dir" ) || return 1\n'
+  for preset_name in arc-standard core-default knots-filtered max-fees; do
+    printf "  cat <<'__ARC_EMBED_PRESET_%s_EOF__' > \"\${dest_dir}/%s.json\" || return 1\n" \
+      "$(printf '%s' "$preset_name" | tr '[:lower:]-' '[:upper:]_')" "$preset_name"
+    cat "${REPO_ROOT}/config/template-presets/${preset_name}.json"
+    printf '__ARC_EMBED_PRESET_%s_EOF__\n' "$(printf '%s' "$preset_name" | tr '[:lower:]-' '[:upper:]_')"
+    printf '  chmod 0600 "${dest_dir}/%s.json" || return 1\n' "$preset_name"
+  done
+  printf '}\n\n'
+
   printf '_arc_read_embedded_pools_field() {\n'
   printf '  local field="${1:-}"\n'
   printf "  if command -v jq >/dev/null 2>&1; then\n"
   printf '    case "$field" in\n'
-  printf "      pool_pubkey)     jq -r '.profiles.arc_primary.pool_pubkey // empty' <<'%s' 2>/dev/null || true\n" "$POOLS_SENTINEL"
+  printf "      pool_pubkey)             jq -r '.profiles.arc_primary.pool_pubkey // empty' <<'%s' 2>/dev/null || true\n" "$POOLS_SENTINEL"
   cat "${REPO_ROOT}/config/pools.json"
   printf '%s\n        ;;\n' "$POOLS_SENTINEL"
-  printf "      charity_address) jq -r '.profiles.arc_primary.optional_charity_split.address // empty' <<'%s' 2>/dev/null || true\n" "$POOLS_SENTINEL"
+  printf "      charity_address)         jq -r '.profiles.arc_primary.optional_charity_split.address // empty' <<'%s' 2>/dev/null || true\n" "$POOLS_SENTINEL"
+  cat "${REPO_ROOT}/config/pools.json"
+  printf '%s\n        ;;\n' "$POOLS_SENTINEL"
+  printf "      launch_date|launch_month_days|datum_launch_fee_bps|datum_standard_fee_bps|stratum_launch_fee_bps|stratum_standard_fee_bps)\n"
+  printf "        jq -r --arg k \"\$field\" '.profiles.arc_primary[\$k] // empty' <<'%s' 2>/dev/null || true\n" "$POOLS_SENTINEL"
   cat "${REPO_ROOT}/config/pools.json"
   printf '%s\n        ;;\n' "$POOLS_SENTINEL"
   printf '      *) return 1 ;;\n'
@@ -281,6 +299,10 @@ _assert_no_sentinel "${REPO_ROOT}/bin/arc-node" "$CLI_SENTINEL"
   printf '%s\n      ;;\n' "$POOLS_SENTINEL"
   printf "    charity_address)\n"
   printf "      awk '/\"optional_charity_split\"/{in_c=1} in_c && /\"address\"/{split(\$0,a,\"\\\"\"); print a[4]; exit}' <<'%s'\n" "$POOLS_SENTINEL"
+  cat "${REPO_ROOT}/config/pools.json"
+  printf '%s\n      ;;\n' "$POOLS_SENTINEL"
+  printf "    launch_date|launch_month_days|datum_launch_fee_bps|datum_standard_fee_bps|stratum_launch_fee_bps|stratum_standard_fee_bps)\n"
+  printf "      awk -v key=\"\$field\" '/\"arc_primary\"/{in_arc=1} in_arc && \$0 ~ \"\\\"\" key \"\\\"\"{line=\$0; sub(/^[^:]*:[[:space:]]*/, \"\", line); gsub(/[\",[:space:]]/, \"\", line); print line; exit}' <<'%s'\n" "$POOLS_SENTINEL"
   cat "${REPO_ROOT}/config/pools.json"
   printf '%s\n      ;;\n' "$POOLS_SENTINEL"
   printf '    *) return 1 ;;\n'

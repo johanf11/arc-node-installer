@@ -31,6 +31,8 @@ SCRIPT_DIR="$(_arc_detect_script_dir "${0:-}")"
 . "${SCRIPT_DIR}/lib/checksums.sh"
 # shellcheck source=lib/config_gen.sh
 . "${SCRIPT_DIR}/lib/config_gen.sh"
+# shellcheck source=lib/presets.sh
+. "${SCRIPT_DIR}/lib/presets.sh"
 # shellcheck source=lib/service.sh
 . "${SCRIPT_DIR}/lib/service.sh"
 # shellcheck source=lib/tunnel.sh
@@ -93,9 +95,9 @@ Options:
   --pool-host <host>                Default: datum.arcxbt.com
   --pool-port <port>                Default: 23335
   --pool-pubkey <128-hex>           Arc Pool ratum-prime public key (128 hex chars)
-  --enable-charity-split            Enable zero-fork 0.5% ~charity modifier
+  --enable-charity-split            Enable optional zero-fork 0.5% ~charity modifier (off by default)
   --charity-address <addr>          Override charity receiving address
-  --dashboard-url <url>             Default: https://pool-server.vercel.app
+  --dashboard-url <url>             Default: https://pool.arcxbt.com
   --tunnel <auto|none|custom>       Spot-hash NAT traversal mode
   --tunnel-endpoint <host:port>     Required when --tunnel custom
   --runtime <native|docker>         Default: native (verified static binaries)
@@ -109,6 +111,8 @@ Options:
   --no-launch                       Write configs/install binaries without starting services
   --dry-run                         Validate inputs & print planned actions (no writes)
   --non-interactive                 Fail fast on missing flags instead of prompting
+  --template-preset <id>            Block-template preset (default: arc-standard)
+  --template-config <path>          Custom preset JSON, required when --template-preset custom
   --print-fingerprint               Print this installer's Hash Security Fingerprint and exit
   -h, --help                        Print this help message
 EOF_USAGE
@@ -154,6 +158,8 @@ _read_default_pool_pubkey() {
   if [ -n "$SCRIPT_DIR" ] && [ -r "${SCRIPT_DIR}/config/pools.json" ]; then
     if command -v jq >/dev/null 2>&1; then
       val="$(jq -r '.profiles.arc_primary.pool_pubkey // empty' "${SCRIPT_DIR}/config/pools.json" 2>/dev/null || true)"
+    else
+      val="$(awk '/"arc_primary"/{in_arc=1} in_arc && /"pool_pubkey"/{split($0,a,"\""); print a[4]; exit}' "${SCRIPT_DIR}/config/pools.json" 2>/dev/null || true)"
     fi
   elif type _arc_read_embedded_pools_field >/dev/null 2>&1; then
     val="$(_arc_read_embedded_pools_field pool_pubkey 2>/dev/null || true)"
@@ -204,6 +210,13 @@ _print_economics_and_card() {
   fi
   display_worker="${ARC_ADDRESS}.${ARC_WORKER}${worker_suffix}"
 
+  local failover_section=""
+  if [ "${ARC_POOL_MODE}" != "solo" ]; then
+    failover_section="$(arc_failover_summary "${ARC_POOL_MODE}" "$display_worker")
+
+"
+  fi
+
   local paired_section=""
   if [ "${ARC_TELEMETRY_DISABLED:-false}" != "true" ] && [ -n "${ARC_NODE_PAIR_CODE:-}" ]; then
     paired_section="  PAIRED 4-LIGHT NODE DASHBOARD (Code: ${ARC_NODE_PAIR_CODE}):
@@ -219,7 +232,8 @@ _print_economics_and_card() {
 ================================================================================
   Node & Gateway     : Bitcoin Knots ${ARC_KNOTS_VERSION} (Blake2b)
                        ratum-gateway v${ARC_RATUM_VERSION} (Block Template Sovereignty ON)
-  Pool Mode          : ${ARC_POOL_MODE} (${ARC_POOL_HOST:-local-solo}:${ARC_POOL_PORT} · 0.5% flat fee in pool mode)
+  Mode               : DATUM (your node builds your blocks) · Preset: ${ARC_TEMPLATE_PRESET_NAME:-Arc Standard}
+  Pool Mode          : ${ARC_POOL_MODE} (${ARC_POOL_HOST:-local-solo}:${ARC_POOL_PORT} · $(arc_datum_fee_phrase "${ARC_POOL_MODE}"))
   Payout Address     : ${ARC_ADDRESS} (${ARC_ADDRESS_TYPE}, zero private keys stored)
   Coinbase Maturity  : 25,920 blocks (~180.0d nominal / ~194.4d obs., from #979,919)
 
@@ -237,7 +251,7 @@ _print_economics_and_card() {
     Password    : ${ARC_MRR_PASSWORD_HINT}
   ---------------------------------------------------------------------------
 
-${paired_section}  DASHBOARD LINK:
+${failover_section}${paired_section}  DASHBOARD LINK:
     ${ARC_DASHBOARD_URL%/}/?miner=${ARC_ADDRESS}
 ================================================================================
 EOF_CARD
@@ -370,7 +384,7 @@ main() {
   local pool_pubkey=""
   local enable_charity="false"
   local charity_address=""
-  local dashboard_url="https://pool-server.vercel.app"
+  local dashboard_url="https://pool.arcxbt.com"
   local tunnel_mode=""
   local tunnel_endpoint=""
   local runtime="native"
@@ -386,6 +400,9 @@ main() {
   local non_interactive="false"
   local interactive="false"
   local print_fingerprint="false"
+  local template_preset=""
+  local template_config=""
+  local template_preset_set="false"
 
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -455,6 +472,12 @@ main() {
         dry_run="true"; shift ;;
       --non-interactive)
         non_interactive="true"; shift ;;
+      --template-preset)
+        [ "$#" -ge 2 ] || { _log_err "Missing value for --template-preset"; return 1; }
+        template_preset="$2"; template_preset_set="true"; shift 2 ;;
+      --template-config)
+        [ "$#" -ge 2 ] || { _log_err "Missing value for --template-config"; return 1; }
+        template_config="$2"; shift 2 ;;
       --print-fingerprint)
         print_fingerprint="true"; shift ;;
       -h|--help)
@@ -691,6 +714,41 @@ main() {
     }
   fi
 
+  if [ "$interactive" = "true" ] && [ "$template_preset_set" != "true" ]; then
+    printf '\nBlock template preset. Your node builds the block. DATUM sends that template to the pool.\n'
+    printf '  1) Arc Standard (default) — Knots defaults and Arc block-weight limits\n'
+    printf '  2) Core Default — Bitcoin Core relay defaults, still with Arc weight limits\n'
+    printf '  3) Knots Filtered — stricter Knots data-carrier limits\n'
+    printf '  4) Max Fees — permissive standard policy for leftover block space\n'
+    printf '  5) Custom (advanced) — path to a preset JSON file\n'
+    printf '  Choice [1]: '
+    local preset_choice=""
+    IFS= read -r preset_choice || preset_choice=""
+    case "$preset_choice" in
+      ""|1) template_preset="arc-standard" ;;
+      2) template_preset="core-default" ;;
+      3) template_preset="knots-filtered" ;;
+      4) template_preset="max-fees" ;;
+      5)
+        template_preset="custom"
+        printf '  Custom preset JSON path: '
+        IFS= read -r template_config || template_config=""
+        ;;
+      *)
+        _log_err "Unknown template preset choice."
+        return 1
+        ;;
+    esac
+  fi
+  if [ -z "$template_preset" ]; then
+    template_preset="$ARC_DEFAULT_TEMPLATE_PRESET"
+  fi
+  if [ -n "$SCRIPT_DIR" ] && [ -d "${SCRIPT_DIR}/config/template-presets" ]; then
+    ARC_PRESET_DIR="${SCRIPT_DIR}/config/template-presets"
+    export ARC_PRESET_DIR
+  fi
+  arc_preset_resolve "$template_preset" "$template_config" || return 1
+
   arc_vardiff_for_tier "$hash_tier" "$hash_source" || return 1
   arc_select_profile "$mode" "$prune_mb" || return 1
   arc_check_preflight "$dry_run" || return 1
@@ -834,6 +892,24 @@ EOF_RATUM
   fi
 
   arc_configure_tunnel "$tunnel_mode" "$tunnel_endpoint" "$config_dir" "$bin_dir" || return 1
+  if [ -n "$SCRIPT_DIR" ] && [ -d "${SCRIPT_DIR}/config/template-presets" ]; then
+    ( umask 077; mkdir -p "${gateway_cfg_dir}/template-presets" ) || return 1
+    cp "${SCRIPT_DIR}/config/template-presets/"*.json "${gateway_cfg_dir}/template-presets/" || return 1
+    chmod 0600 "${gateway_cfg_dir}/template-presets/"*.json || return 1
+  elif type _arc_write_embedded_presets >/dev/null 2>&1; then
+    _arc_write_embedded_presets "${gateway_cfg_dir}/template-presets" || return 1
+  fi
+  if [ "$template_preset" = "custom" ]; then
+    cp "$template_config" "${gateway_cfg_dir}/template-presets/custom.json" || return 1
+    chmod 0600 "${gateway_cfg_dir}/template-presets/custom.json" || return 1
+    ARC_TEMPLATE_PRESET_FILE="${gateway_cfg_dir}/template-presets/custom.json"
+    export ARC_TEMPLATE_PRESET_FILE
+  else
+    ARC_PRESET_DIR="${gateway_cfg_dir}/template-presets"
+    export ARC_PRESET_DIR
+    arc_preset_resolve "$template_preset" "" || return 1
+  fi
+
   arc_write_bitcoin_conf "${knots_dir}/bitcoin.conf" || return 1
   arc_write_gateway_config "${gateway_cfg_dir}/datum_gateway_config.json" || return 1
   arc_write_state_env "${gateway_cfg_dir}/state.env" || return 1

@@ -11,8 +11,10 @@ setup() {
   . "${REPO_ROOT}/lib/hardware.sh"
   # shellcheck source=lib/checksums.sh
   . "${REPO_ROOT}/lib/checksums.sh"
-  # shellcheck source=lib/config_gen.sh
-  . "${REPO_ROOT}/lib/config_gen.sh"
+# shellcheck source=lib/config_gen.sh
+. "${REPO_ROOT}/lib/config_gen.sh"
+# shellcheck source=lib/presets.sh
+. "${REPO_ROOT}/lib/presets.sh"
   # shellcheck source=lib/service.sh
   . "${REPO_ROOT}/lib/service.sh"
   # shellcheck source=lib/tunnel.sh
@@ -332,8 +334,10 @@ file_mode() {
   [[ "$output" == *"blockmaxweight=785000"* ]]
   [[ "$output" == *"blockreservedweight=66000"* ]]
   [[ "$output" == *"MININGRIGRENTALS"* ]]
+  [[ "$output" == *"stratum+tcp://stratum.arcxbt.com:23334"* ]]
+  [[ "$output" == *"Failover only — skips DATUM, Arc builds the block, billed at the Stratum rate."* ]]
   [[ "$output" == *"25,920 blocks"* ]]
-  [[ "$output" == *"https://pool-server.vercel.app/?miner=${VALID_P2WPKH}"* ]]
+  [[ "$output" == *"https://pool.arcxbt.com/?miner=${VALID_P2WPKH}"* ]]
 }
 
 @test "install.sh: rejects secret passed to --address without echoing it" {
@@ -346,9 +350,84 @@ file_mode() {
 @test "install.sh: blocks live pooled launch when pool_pubkey is still staging placeholder" {
   local cfg_dir="${TEST_TMP}/blocked"
   run bash "${REPO_ROOT}/install.sh" --non-interactive --skip-download --no-launch \
+    --pool-mode pool --pool-pubkey "REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY" \
     --config-dir "$cfg_dir" --address "$VALID_P2WPKH" --worker test-rig
   [ "$status" -ne 0 ]
   [[ "$output" == *"placeholder"* ]]
+  [[ "$output" == *"config/pools.json"* ]]
+  [[ "$output" == *"profiles.arc_primary.pool_pubkey"* ]]
+}
+
+@test "template presets: each built-in preset writes valid Knots weight limits" {
+  local preset_id cfg
+  ARC_PRESET_DIR="${REPO_ROOT}/config/template-presets"
+  export ARC_PRESET_DIR
+  for preset_id in arc-standard core-default knots-filtered max-fees; do
+    cfg="${TEST_TMP}/${preset_id}"
+    run bash "${REPO_ROOT}/install.sh" --non-interactive --skip-download --no-launch \
+      --pool-mode solo --template-preset "$preset_id" \
+      --config-dir "$cfg" --address "$VALID_P2WPKH" --worker preset-rig
+    [ "$status" -eq 0 ]
+    grep -F "blockmaxweight=785000" "${cfg}/knots/bitcoin.conf" >/dev/null
+    grep -F "blockreservedweight=66000" "${cfg}/knots/bitcoin.conf" >/dev/null
+    grep -F "BEGIN TEMPLATE PRESET ${preset_id}" "${cfg}/knots/bitcoin.conf" >/dev/null
+    grep -F "ARC_TEMPLATE_PRESET='${preset_id}'" "${cfg}/config/state.env" >/dev/null
+  done
+  grep -F "corepolicy=1" "${TEST_TMP}/core-default/knots/bitcoin.conf" >/dev/null
+  grep -F "datacarriersize=42" "${TEST_TMP}/knots-filtered/knots/bitcoin.conf" >/dev/null
+  grep -F "minrelaytxfee=0.00000100" "${TEST_TMP}/max-fees/knots/bitcoin.conf" >/dev/null
+}
+
+@test "template presets: default selection is arc-standard and invalid ids fail" {
+  local cfg="${TEST_TMP}/preset-default"
+  run bash "${REPO_ROOT}/install.sh" --non-interactive --skip-download --no-launch \
+    --pool-mode solo --config-dir "$cfg" --address "$VALID_P2WPKH" --worker preset-rig
+  [ "$status" -eq 0 ]
+  grep -F "BEGIN TEMPLATE PRESET arc-standard" "${cfg}/knots/bitcoin.conf" >/dev/null
+  [[ "$output" == *"DATUM (your node builds your blocks) · Preset: Arc Standard"* ]]
+
+  run bash "${REPO_ROOT}/install.sh" --non-interactive --skip-download --no-launch \
+    --pool-mode solo --template-preset not-a-preset \
+    --config-dir "${TEST_TMP}/preset-bad" --address "$VALID_P2WPKH" --worker preset-rig
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Unknown template preset"* ]]
+}
+
+@test "template presets: custom path is accepted and arc-node preset set switches cleanly" {
+  local cfg="${TEST_TMP}/preset-custom"
+  local custom="${TEST_TMP}/custom.json"
+  cp "${REPO_ROOT}/config/template-presets/knots-filtered.json" "$custom"
+  run bash "${REPO_ROOT}/install.sh" --non-interactive --skip-download --no-launch \
+    --pool-mode solo --template-preset custom --template-config "$custom" \
+    --config-dir "$cfg" --address "$VALID_P2WPKH" --worker preset-rig
+  [ "$status" -eq 0 ]
+  grep -F "datacarriersize=42" "${cfg}/knots/bitcoin.conf" >/dev/null
+
+  run "${REPO_ROOT}/bin/arc-node" --config-dir "$cfg" preset set core-default --no-restart
+  [ "$status" -eq 0 ]
+  grep -F "BEGIN TEMPLATE PRESET core-default" "${cfg}/knots/bitcoin.conf" >/dev/null
+  grep -F "corepolicy=1" "${cfg}/knots/bitcoin.conf" >/dev/null
+  run "${REPO_ROOT}/bin/arc-node" --config-dir "$cfg" preset list
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"arc-standard"* ]]
+  run "${REPO_ROOT}/bin/arc-node" --config-dir "$cfg" status
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Preset: Core Default"* ]]
+}
+
+@test "install.sh: default pool install uses live pubkey from pools.json and leaves charity split off" {
+  local pool_dir="${TEST_TMP}/pool-default"
+  local live_pk
+  live_pk="$(jq -r '.profiles.arc_primary.pool_pubkey' "${REPO_ROOT}/config/pools.json")"
+  run bash "${REPO_ROOT}/install.sh" --non-interactive --skip-download --no-launch \
+    --pool-mode pool \
+    --config-dir "$pool_dir" --address "$VALID_P2WPKH" --worker pool-rig
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"~charity"* ]]
+  jq -e --arg pk "$live_pk" '
+    .datum.pool_pubkey == $pk and
+    (.stratum.username_modifiers == null or (.stratum.username_modifiers | length) == 0)
+  ' "${pool_dir}/config/datum_gateway_config.json" >/dev/null
 }
 
 @test "install.sh: --no-launch --pool-mode solo writes 0700/0600 configs cleanly" {
@@ -637,10 +716,24 @@ file_mode() {
     .api.admin_password == $pw
   ' "${sp_dir}/config/datum_gateway_config.json" >/dev/null
 
-  # Refuses switching to arc when pools.json still has placeholder pubkey and no --pool-pubkey given
-  run "${sp_dir}/bin/arc-node" --config-dir "$sp_dir" switch-pool arc --no-restart
+  # Refuses switching to arc when placeholder pubkey is supplied
+  run "${sp_dir}/bin/arc-node" --config-dir "$sp_dir" switch-pool arc \
+    --pool-pubkey "REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY" --no-restart
   [ "$status" -ne 0 ]
   [[ "$output" == *"placeholder"* ]]
+
+  # Switching to arc without --pool-pubkey uses the live 128-hex key from pools.json
+  local live_pk
+  live_pk="$(jq -r '.profiles.arc_primary.pool_pubkey' "${REPO_ROOT}/config/pools.json")"
+  run "${sp_dir}/bin/arc-node" --config-dir "$sp_dir" switch-pool arc --no-restart
+  [ "$status" -eq 0 ]
+  jq -e --arg pk "$live_pk" --arg pw "$orig_pw" '
+    .datum.pooled_mining_only == true and
+    .datum.pool_host == "datum.arcxbt.com" and
+    .datum.pool_port == 23335 and
+    .datum.pool_pubkey == $pk and
+    .api.admin_password == $pw
+  ' "${sp_dir}/config/datum_gateway_config.json" >/dev/null
 
   # Switch to custom with explicit 128-hex pubkey
   run "${sp_dir}/bin/arc-node" --config-dir "$sp_dir" switch-pool custom \
@@ -888,7 +981,7 @@ EOF_MOCK_CURL
   ARC_MOCK_ARGS_LOG="$log_args" \
   ARC_MOCK_HDR_LOG="$log_hdr" \
   ARC_MOCK_BODY_LOG="$log_body" \
-    run arc_push_node_status "https://pool-server.vercel.app"
+    run arc_push_node_status "https://pool.arcxbt.com"
   [ "$status" -eq 0 ]
   [ ! -e "$log_args" ]
 
@@ -903,13 +996,13 @@ EOF_MOCK_CURL
   ARC_MOCK_ARGS_LOG="$log_args" \
   ARC_MOCK_HDR_LOG="$log_hdr" \
   ARC_MOCK_BODY_LOG="$log_body" \
-    run arc_push_node_status "https://pool-server.vercel.app"
+    run arc_push_node_status "https://pool.arcxbt.com"
   [ "$status" -eq 0 ]
   [[ "$output" != *"$tok"* ]]
   [ -f "$log_args" ]
   grep -Fq -- "--proto" "$log_args"
   grep -Fq -- "=https" "$log_args"
-  grep -Fq -- "https://pool-server.vercel.app/api/node-status" "$log_args"
+  grep -Fq -- "https://pool.arcxbt.com/api/node-status" "$log_args"
   if grep -Fq "$tok" "$log_args"; then
     return 1
   fi
@@ -928,7 +1021,7 @@ EOF_MOCK_CURL
   ARC_MOCK_ARGS_LOG="$log_args" \
   ARC_MOCK_HDR_LOG="$log_hdr" \
   ARC_MOCK_BODY_LOG="$log_body" \
-    run arc_push_node_status "https://pool-server.vercel.app"
+    run arc_push_node_status "https://pool.arcxbt.com"
   [ "$status" -eq 0 ]
   [[ "$output" != *"$tok"* ]]
 }
@@ -944,29 +1037,29 @@ EOF_OPEN
 
   # Dry-run: prints URL, never opens browser
   ARC_DRY_RUN="true" ARC_INTERACTIVE="true" ARC_TEST_BROWSER_CMD="$mock_open" \
-    run arc_open_dashboard_url "ARC-7K2M" "https://pool-server.vercel.app" "false"
+    run arc_open_dashboard_url "ARC-7K2M" "https://pool.arcxbt.com" "false"
   [ "$status" -eq 0 ]
-  [ "$output" = "https://pool-server.vercel.app/my-node?code=ARC-7K2M" ]
+  [ "$output" = "https://pool.arcxbt.com/my-node?code=ARC-7K2M" ]
   [ ! -e "$open_log" ]
 
   # --no-browser: prints URL, never opens browser
   ARC_DRY_RUN="false" ARC_NO_BROWSER="true" ARC_INTERACTIVE="true" ARC_TEST_BROWSER_CMD="$mock_open" \
-    run arc_open_dashboard_url "ARC-7K2M" "https://pool-server.vercel.app" "false"
+    run arc_open_dashboard_url "ARC-7K2M" "https://pool.arcxbt.com" "false"
   [ "$status" -eq 0 ]
   [ ! -e "$open_log" ]
 
   # --non-interactive: prints URL, never opens browser
   ARC_DRY_RUN="false" ARC_NO_BROWSER="false" ARC_NON_INTERACTIVE="true" ARC_TEST_BROWSER_CMD="$mock_open" \
-    run arc_open_dashboard_url "ARC-7K2M" "https://pool-server.vercel.app" "false"
+    run arc_open_dashboard_url "ARC-7K2M" "https://pool.arcxbt.com" "false"
   [ "$status" -eq 0 ]
   [ ! -e "$open_log" ]
 
   # Explicit force_open=true (arc-node link --open): opens browser
   ARC_DRY_RUN="false" ARC_NO_BROWSER="false" ARC_NON_INTERACTIVE="false" ARC_TEST_BROWSER_CMD="$mock_open" \
-    arc_open_dashboard_url "ARC-7K2M" "https://pool-server.vercel.app" "true" >/dev/null
+    arc_open_dashboard_url "ARC-7K2M" "https://pool.arcxbt.com" "true" >/dev/null
   sleep 0.2
   [ -f "$open_log" ]
-  grep -Fq "https://pool-server.vercel.app/my-node?code=ARC-7K2M" "$open_log"
+  grep -Fq "https://pool.arcxbt.com/my-node?code=ARC-7K2M" "$open_log"
 }
 
 @test "status_push.sh: _arc_json_escape and arc_build_status_payload work under shopt -s compat32" {
@@ -1052,7 +1145,7 @@ EOF_PROBE_CURL
   chmod 0755 "$mock_curl"
 
   ARC_TEST_CURL_BIN="$mock_curl" \
-    run arc_probe_tcp_external "203.0.113.10" "23334" "https://pool-server.vercel.app/api/probe-tcp" 3
+    run arc_probe_tcp_external "203.0.113.10" "23334" "https://pool.arcxbt.com/api/probe-tcp" 3
   [ "$status" -eq 0 ]
 
   # Non-HTTPS probe_url must be rejected
@@ -1093,7 +1186,7 @@ EOF_M3_CURL
   ARC_TEST_CURL_BIN="$mock_curl" ARC_M3_CURL_LOG="$curl_log" \
     run "${m3_dir}/bin/arc-node" --config-dir "$m3_dir" link
   [ "$status" -eq 0 ]
-  [[ "$output" == *"https://pool-server.vercel.app/my-node?code=ARC-"* ]]
+  [[ "$output" == *"https://pool.arcxbt.com/my-node?code=ARC-"* ]]
   [[ "$output" != *"$saved_tok"* ]]
   grep -Fq "/api/node-status" "$curl_log"
 
@@ -1245,11 +1338,11 @@ EOF_M3_CURL
   [ "$status" -ne 0 ]
   run env ARC_DRY_RUN=true bash -c 'source "$1"; arc_open_dashboard_url "ARC-7K2M" "http://evil.example" "false"' _ "${REPO_ROOT}/lib/status_push.sh"
   [ "$status" -ne 0 ]
-  run env ARC_DRY_RUN=true bash -c 'source "$1"; arc_open_dashboard_url "evil&x=1" "https://pool-server.vercel.app" "false"' _ "${REPO_ROOT}/lib/status_push.sh"
+  run env ARC_DRY_RUN=true bash -c 'source "$1"; arc_open_dashboard_url "evil&x=1" "https://pool.arcxbt.com" "false"' _ "${REPO_ROOT}/lib/status_push.sh"
   [ "$status" -ne 0 ]
-  run env ARC_DRY_RUN=true bash -c 'source "$1"; arc_open_dashboard_url "ARC-7K2M" "https://pool-server.vercel.app" "false"' _ "${REPO_ROOT}/lib/status_push.sh"
+  run env ARC_DRY_RUN=true bash -c 'source "$1"; arc_open_dashboard_url "ARC-7K2M" "https://pool.arcxbt.com" "false"' _ "${REPO_ROOT}/lib/status_push.sh"
   [ "$status" -eq 0 ]
-  [ "$output" = "https://pool-server.vercel.app/my-node?code=ARC-7K2M" ]
+  [ "$output" = "https://pool.arcxbt.com/my-node?code=ARC-7K2M" ]
 }
 
 @test "arc-node status --json: emits ADR-010 schema_version 1 in paired & --no-telemetry modes with zero secrets/paths" {
@@ -1658,7 +1751,7 @@ EOF_MOCK
   grep -F 'Arc Node Installer.app' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
   grep -F 'Contents/Resources/install.sh' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
   grep -F 'tell application "Terminal"' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
-  grep -F '/bin/bash ./install.sh' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
+  grep -F '/bin/bash ./install.sh --template-preset arc-standard' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
   grep -F 'downloads and verifies Bitcoin Knots' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
   grep -F 'CFBundleIconFile' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
   grep -F '.VolumeIcon.icns' "${REPO_ROOT}/scripts/build-dmg.sh" >/dev/null
@@ -1677,6 +1770,29 @@ EOF_MOCK
     [ "$status" -ne 0 ]
     [[ "$output" == *"requires macOS"* ]]
   fi
+}
+
+@test "pools.json: launch-month schedule is mirrored and the summary names post-launch fees" {
+  jq -e '
+    .profiles.arc_primary.pool_url == "https://pool.arcxbt.com" and
+    .profiles.arc_primary.launch_date == "2027-01-01" and
+    .profiles.arc_primary.launch_month_days == 30 and
+    .profiles.arc_primary.datum_launch_fee_bps == 0 and
+    .profiles.arc_primary.datum_standard_fee_bps == 100 and
+    .profiles.arc_primary.stratum_launch_fee_bps == 100 and
+    .profiles.arc_primary.stratum_standard_fee_bps == 150
+  ' "${REPO_ROOT}/config/pools.json" >/dev/null
+  SCRIPT_DIR="${REPO_ROOT}"
+  ARC_TEST_UTC_TODAY="2027-01-15" run arc_datum_fee_phrase pool
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Launch month: 0.00% DATUM (from 2027-01-01, 30 days)"* ]]
+  [[ "$output" == *"after launch month 1.00% DATUM"* ]]
+  [[ "$output" == *"hosted Stratum 1.00% now, 1.50% after"* ]]
+
+  ARC_TEST_UTC_TODAY="2027-02-01" run arc_datum_fee_phrase pool
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"1.00% DATUM pool fee"* ]]
+  [[ "$output" == *"hosted Stratum 1.50%"* ]]
 }
 
 @test "build-dmg.sh: refuses an output path that does not end in .dmg" {

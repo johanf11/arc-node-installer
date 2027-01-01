@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "core-default",
+  "name": "Core Default",
+  "description": "Use Bitcoin Core relay defaults on Knots, while keeping the XBT block-weight limits.",
+  "bitcoin_conf": {
+    "corepolicy": "1",
+    "blockmaxweight": "785000",
+    "blockreservedweight": "66000"
+  }
+}

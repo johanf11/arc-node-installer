@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "max-fees",
+  "name": "Max Fees",
+  "description": "Use the most permissive standard policy so leftover block space can collect more paying transactions.",
+  "bitcoin_conf": {
+    "corepolicy": "1",
+    "acceptnonstdtxn": "0",
+    "minrelaytxfee": "0.00000100",
+    "blockmintxfee": "0.00000001",
+    "blockmaxweight": "785000",
+    "blockreservedweight": "66000"
+  }
+}

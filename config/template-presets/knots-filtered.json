@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "knots-filtered",
+  "name": "Knots Filtered",
+  "description": "Turn Knots spam filters on and keep data carriers at 42 bytes.",
+  "bitcoin_conf": {
+    "corepolicy": "0",
+    "datacarrier": "1",
+    "datacarriersize": "42",
+    "datacarriercost": "1",
+    "datacarrierfullcount": "1",
+    "acceptnonstddatacarrier": "0",
+    "permitbaredatacarrier": "0",
+    "permitbarepubkey": "0",
+    "permitbaremultisig": "0",
+    "rejectparasites": "1",
+    "rejecttokens": "1",
+    "rejectdeadbranches": "1",
+    "rejectbpub": "1",
+    "blockmaxweight": "785000",
+    "blockreservedweight": "66000"
+  }
+}

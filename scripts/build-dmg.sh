@@ -127,7 +127,7 @@ echo "This script downloads and verifies Bitcoin Knots and ratum-gateway."
 echo "Compare the Hash Security Fingerprint printed below with arcxbt.com or the GitHub Release."
 echo
 
-/bin/bash ./install.sh
+/bin/bash ./install.sh --template-preset arc-standard
 status=$?
 echo
 if [ "$status" -eq 0 ]; then
@@ -227,7 +227,7 @@ chmod 0755 "$INSTALL_SH" >/dev/null 2>&1 || true
 # the app: Gatekeeper may run a quarantined app from a temporary copy.
 if ! /usr/bin/osascript \
   -e 'tell application "Terminal" to activate' \
-  -e "tell application \"Terminal\" to do script \"cd \" & quoted form of \"${INSTALL_DIR}\" & \" && /bin/bash ./install.sh\""
+  -e "tell application \"Terminal\" to do script \"cd \" & quoted form of \"${INSTALL_DIR}\" & \" && /bin/bash ./install.sh --template-preset arc-standard\""
 then
   _alert "Could not open Terminal to start the installer."
   exit 1
