@@ -1,6 +1,8 @@
 # AGENTS.md — Coding Agent Contract (`johanf11/arc-node-installer`)
 
-Read this file together with [`docs/DESIGN_AND_ARCHITECTURE.md`](docs/DESIGN_AND_ARCHITECTURE.md) and [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) before modifying code in this repository.
+Read this file together with [`docs/DESIGN_AND_ARCHITECTURE.md`](docs/DESIGN_AND_ARCHITECTURE.md), [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md), and [`DESIGN.md`](DESIGN.md) before modifying code in this repository.
+
+Before changing user-facing copy, follow [`.agents/skills/arcxbt-design/SKILL.md`](.agents/skills/arcxbt-design/SKILL.md).
 
 ## Repository Scope
 
@@ -48,7 +50,7 @@ Read this file together with [`docs/DESIGN_AND_ARCHITECTURE.md`](docs/DESIGN_AND
 5. **M4 Thermal / Efficiency-Core Scheduling**: Set `<key>ProcessType</key><string>Background</string>` and `<key>LowPriorityIO</key><true/>` in `com.arcxbt.knots.plist` so pruned node syncing stays quiet on M4 Efficiency cores.
 
 
-## Terminology Guardrails (`DESIGN.md` v2.0.0)
+## Terminology Guardrails (`DESIGN.md` v3.0.0)
 
 Use canonical terms in all user-facing CLI output, prompts, and docs: `XBT`/`Bitcoin`, `Dedicated Cloud Node`/`Single-Tenant Cloud Instance`, `Block Template Sovereignty`, `Coinbase Maturity Period`, `Transaction Processing Fee`, `Sovereign Hashrate`.
 
