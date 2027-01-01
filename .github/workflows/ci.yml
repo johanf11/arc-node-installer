@@ -57,7 +57,7 @@ jobs:
 
       - name: Run Bats test suite
         run: |
-          bats tests/install.bats
+          bats tests/install.bats tests/release.bats
 
       - name: Stock macOS /bin/bash 3.2 dry-run check
         if: runner.os == 'macOS'
