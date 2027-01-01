@@ -24,12 +24,12 @@ Hosted Stratum is not in this installer. Installer presets stay DATUM-only: the 
 
 The on-ramp starts with exactly two presets, each on its own port on `stratum.arcxbt.com`. Both are labeled **Arc-built template**. Neither is DATUM.
 
-| Preset | Proposed endpoint | Label |
+| Preset | Endpoint | Label |
 | --- | --- | --- |
-| `arc-standard` | `stratum.arcxbt.com:23336` | Arc-built template |
+| `arc-standard` | `stratum.arcxbt.com:23334` | Arc-built template |
 | `knots-filtered` | `stratum.arcxbt.com:23337` | Arc-built template |
 
-These ports are proposals. They sit next to the existing Arc ports and do not reuse them: local gateway Stratum is `23334`, and the DATUM pool is `datum.arcxbt.com:23335`. `core-default`, `max-fees`, and custom presets are not offered on the hosted on-ramp at launch.
+Hosted `arc-standard` uses `stratum+tcp://stratum.arcxbt.com:23334`. Port `23336` is loopback-only on the pool host and stays closed. Local gateway Stratum on a miner laptop is also `23334`; that is a different machine, so sharing the number is fine. The DATUM pool stays `datum.arcxbt.com:23335`. `core-default`, `max-fees`, and custom presets are not offered on the hosted on-ramp at launch.
 
 `johanf11/Arc_Mining_MVP` builds this later. The upgrade path is: install this node, choose the same preset id locally, and point hash at the local gateway's Stratum port instead of the hosted endpoint. After that upgrade, the miner's own node builds the block.
 
@@ -98,13 +98,12 @@ arc-node preset set max-fees
 ## Open questions
 
 - DATUM fee discount: owner decision. Default is no discount. Pool fee stays the configured pool fee for DATUM and, later, for hosted Stratum unless the owner changes that.
-- Confirm the proposed hosted ports `23336` (`arc-standard`) and `23337` (`knots-filtered`) before Arc_Mining_MVP opens them.
 - Whether `knots-filtered` should stay at 42 bytes or use the Knots default of 83.
 
 ## What Arc_Mining_MVP needs
 
 - Serve hosted Stratum on `stratum.arcxbt.com` with exactly two launch presets: `arc-standard` and `knots-filtered`.
-- Give each preset its own port. Proposed: `23336` for `arc-standard`, `23337` for `knots-filtered`.
+- Give each preset its own port. `arc-standard` is `23334`. `knots-filtered` is reserved on `23337`. Keep `23336` closed; it is loopback-only on the pool host.
 - Run one pool-side Knots node and `ratum-gateway` pair per hosted preset, using that preset's `bitcoin.conf`.
 - Label both endpoints **Arc-built template**. Do not label them DATUM.
 - Keep `datum.arcxbt.com:23335` as the DATUM pool port, separate from hosted Stratum.

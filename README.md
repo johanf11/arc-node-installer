@@ -80,7 +80,7 @@ b2sum -l 256 -c BLAKE2BSUMS --ignore-missing
 
 ## DATUM and Stratum
 
-Arc is DATUM-first with an easy on-ramp. Your Knots node builds the block template, and `ratum-gateway` sends that template to the pool over DATUM. A hosted Stratum service, when it exists, builds the template on Arc's servers; that path is an Arc-built template, not DATUM. The launch on-ramp offers only `arc-standard` and `knots-filtered`, proposed as `stratum.arcxbt.com:23336` and `stratum.arcxbt.com:23337`. Installer presets stay DATUM-only: your own node builds the block. MiningRigRentals Blake2B and TideHash rentals speak Stratum to a public host and port. NiceHash has no Blake2b market, so it cannot mine XBT. Laptop mining is for learning, not meaningful earnings.
+Arc is DATUM-first with an easy on-ramp. Your Knots node builds the block template, and `ratum-gateway` sends that template to the pool over DATUM. A hosted Stratum service, when it exists, builds the template on Arc's servers; that path is an Arc-built template, not DATUM. The launch on-ramp offers only `arc-standard` and `knots-filtered`, on `stratum.arcxbt.com:23334` and reserved `stratum.arcxbt.com:23337`. Installer presets stay DATUM-only: your own node builds the block. MiningRigRentals Blake2B and TideHash rentals speak Stratum to a public host and port. NiceHash has no Blake2b market, so it cannot mine XBT. Laptop mining is for learning, not meaningful earnings.
 
 The default template preset is `arc-standard`. Switch later with `arc-node preset set <id>`. Details: [`docs/specs/template-presets.md`](docs/specs/template-presets.md).
 
