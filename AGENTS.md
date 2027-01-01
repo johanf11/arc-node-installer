@@ -113,9 +113,10 @@ A `main` mirror is not a release. `releases/latest` changes only after the new t
 
 ### Release notes
 
-The Release workflow generates the notes. They must include:
+The Release workflow generates the notes via `scripts/render-release-notes.sh`. They must include:
 
 - The version, as `Arc Node Installer vX.Y.Z`
+- Download, checksum, and verification links pointing strictly at `https://github.com/buildquietly11/arc-node-installer/releases/...` (never `johanf11/arc-node-installer`)
 - The macOS DMG download and the latest DMG URL
 - SHA-256 and fingerprint for `install.sh` and `ArcNodeInstaller.dmg`
 - A Gatekeeper note: the DMG is unsigned and not notarized. Current `v1.0.7` notes say that if macOS shows **"Arc Node Installer" Not Opened**, click **Done**, open **System Settings → Privacy & Security**, click **Open Anyway**, then confirm **Open**. Also document `xattr -dr com.apple.quarantine ArcNodeInstaller.dmg`. `v1.0.5` and `v1.0.6` notes used right-click **Open** or that `xattr` command.

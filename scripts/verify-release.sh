@@ -125,6 +125,24 @@ _verify_latest_redirect() {
   _ok "${repo} latest DMG download resolves"
 }
 
+_verify_release_notes() {
+  repo="$1"
+  owner="${repo%%/*}"
+  notes_json="${WORKDIR}/${owner}-release.json"
+  notes_body="${WORKDIR}/${owner}-notes.md"
+  command -v jq >/dev/null 2>&1 || _die "jq is required to inspect release notes for ${repo}"
+  _download "https://api.github.com/repos/${repo}/releases/tags/${TAG_NAME}" "$notes_json"
+  jq -r '.body // ""' "$notes_json" > "$notes_body"
+  grep -F "https://github.com/${OFFICIAL_REPO}/releases/download/${TAG_NAME}/ArcNodeInstaller.dmg" "$notes_body" >/dev/null \
+    || _die "${repo} release notes are missing official ${OFFICIAL_REPO} DMG link"
+  grep -F "https://github.com/${OFFICIAL_REPO}/releases/latest/download/ArcNodeInstaller.dmg" "$notes_body" >/dev/null \
+    || _die "${repo} release notes are missing official ${OFFICIAL_REPO} latest DMG link"
+  if grep -Fi "johanf11" "$notes_body" >/dev/null; then
+    _die "${repo} release notes must not reference johanf11"
+  fi
+  _ok "${repo} release notes point at ${OFFICIAL_REPO}"
+}
+
 _page_bundle() {
   page_url="$1"
   html="${WORKDIR}/page.html"
@@ -145,6 +163,8 @@ _verify_repo "$DEV_REPO"
 _verify_repo "$OFFICIAL_REPO"
 _verify_latest_redirect "$DEV_REPO"
 _verify_latest_redirect "$OFFICIAL_REPO"
+_verify_release_notes "$DEV_REPO"
+_verify_release_notes "$OFFICIAL_REPO"
 
 _page_bundle "$HOME_URL"
 _require_bundle_text "https://github.com/buildquietly11/arc-node-installer/releases/latest/download/ArcNodeInstaller.dmg"

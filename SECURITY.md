@@ -29,17 +29,17 @@
 Rather than piping directly to `bash`, security-conscious operators can download, verify, and inspect the release script first:
 
 ```bash
-curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/install.sh -o install.sh
-curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/SHA256SUMS -o SHA256SUMS
+curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh -o install.sh
+curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/SHA256SUMS -o SHA256SUMS
 shasum -a 256 -c SHA256SUMS --ignore-missing   # stock macOS
 # sha256sum -c SHA256SUMS --ignore-missing     # Linux
 
 # Compare the short Hash Security Fingerprint:
 bash install.sh --print-fingerprint
-curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/FINGERPRINT
+curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/FINGERPRINT
 
 # Primary BLAKE2b-256 check (macOS w/ coreutils: brew install coreutils):
-curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/BLAKE2BSUMS -o BLAKE2BSUMS
+curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/BLAKE2BSUMS -o BLAKE2BSUMS
 b2sum -l 256 -c BLAKE2BSUMS --ignore-missing
 
 less install.sh
@@ -49,8 +49,8 @@ bash install.sh --dry-run
 macOS DMG:
 
 ```bash
-curl -fsSLO https://github.com/johanf11/arc-node-installer/releases/latest/download/ArcNodeInstaller.dmg
-curl -fsSLO https://github.com/johanf11/arc-node-installer/releases/latest/download/SHA256SUMS
+curl -fsSLO https://github.com/buildquietly11/arc-node-installer/releases/latest/download/ArcNodeInstaller.dmg
+curl -fsSLO https://github.com/buildquietly11/arc-node-installer/releases/latest/download/SHA256SUMS
 shasum -a 256 -c SHA256SUMS --ignore-missing
 ```
 

@@ -24,13 +24,13 @@ curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/downloa
 Direct download (stable filename on every tagged release):
 
 ```text
-https://github.com/johanf11/arc-node-installer/releases/latest/download/ArcNodeInstaller.dmg
+https://github.com/buildquietly11/arc-node-installer/releases/latest/download/ArcNodeInstaller.dmg
 ```
 
 Checksums for that DMG and every other release artifact are published in:
 
 ```text
-https://github.com/johanf11/arc-node-installer/releases/latest/download/SHA256SUMS
+https://github.com/buildquietly11/arc-node-installer/releases/latest/download/SHA256SUMS
 ```
 
 The DMG is currently **unsigned and not notarized**. ArcXBT is not an Apple Developer ID signer, so macOS may show **“Arc Node Installer” Not Opened**. If that happens:
@@ -50,7 +50,7 @@ xattr -dr com.apple.quarantine ArcNodeInstaller.dmg
 
 ### Hash Security Fingerprint
 
-Each release publishes a short fingerprint: the first 16 hex digits of the artifact SHA-256, grouped as `XXXX XXXX XXXX XXXX`. Compare the value printed by the installer with the GitHub Release notes, [`FINGERPRINT`](https://github.com/johanf11/arc-node-installer/releases/latest/download/FINGERPRINT), [`checksums.json`](https://github.com/johanf11/arc-node-installer/releases/latest/download/checksums.json), or arcxbt.com.
+Each release publishes a short fingerprint: the first 16 hex digits of the artifact SHA-256, grouped as `XXXX XXXX XXXX XXXX`. Compare the value printed by the installer with the GitHub Release notes, [`FINGERPRINT`](https://github.com/buildquietly11/arc-node-installer/releases/latest/download/FINGERPRINT), [`checksums.json`](https://github.com/buildquietly11/arc-node-installer/releases/latest/download/checksums.json), or arcxbt.com.
 
 ```bash
 # Print the fingerprint of a downloaded installer
@@ -66,13 +66,13 @@ The installer also verifies the pinned SHA-256 of Bitcoin Knots and `ratum-gatew
 ### Verify Before Executing
 
 ```bash
-curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/install.sh -o install.sh
-curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/SHA256SUMS -o SHA256SUMS
+curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh -o install.sh
+curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/SHA256SUMS -o SHA256SUMS
 shasum -a 256 -c SHA256SUMS --ignore-missing   # stock macOS
 # sha256sum -c SHA256SUMS --ignore-missing     # Linux
 
 # Primary BLAKE2b-256 manifest (requires b2sum / coreutils):
-curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/BLAKE2BSUMS -o BLAKE2BSUMS
+curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/BLAKE2BSUMS -o BLAKE2BSUMS
 b2sum -l 256 -c BLAKE2BSUMS --ignore-missing
 ```
 
