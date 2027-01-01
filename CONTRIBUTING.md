@@ -23,5 +23,5 @@ shellcheck -S warning -e SC2034 install.sh bin/arc-node lib/*.sh scripts/*.sh te
 bats tests/
 jq . config/pools.json config/datum_gateway_config.example.json
 bash tests/verify_config.sh
-bash scripts/bundle.sh --version v1.0.0 && (cd dist && b2sum -l 256 -c BLAKE2BSUMS && sha256sum -c SHA256SUMS)
+bash scripts/bundle.sh --version 1.0.0 && (cd dist && b2sum -l 256 -c BLAKE2BSUMS && sha256sum -c SHA256SUMS)
 ```

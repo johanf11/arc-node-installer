@@ -43,6 +43,6 @@ Show me how to inspect logs (`arc-node logs gateway` / `arc-node logs knots`), u
 
 ## Security Reminder
 
-- Verify release checksums against `BLAKE2BSUMS` (`b2sum -l 256 -c BLAKE2BSUMS`, primary) or `SHA256SUMS` (`shasum -a 256 -c SHA256SUMS`, secondary fallback on stock macOS) before executing downloaded scripts.
+- Verify release checksums against `SHA256SUMS` (`shasum -a 256 -c SHA256SUMS` on stock macOS, `sha256sum -c SHA256SUMS` on Linux) and compare the short Hash Security Fingerprint (`bash install.sh --print-fingerprint`) with the GitHub Release / `FINGERPRINT` file. `BLAKE2BSUMS` (`b2sum -l 256 -c BLAKE2BSUMS`) remains the primary BLAKE2b-256 manifest.
 - Keep Knots JSON-RPC (`127.0.0.1:8332`) and `ratum-gateway` APIs (`127.0.0.1:7152`, `127.0.0.1:8000`) strictly bound to loopback.
 - Never paste private keys or seed phrases into any terminal prompt, config file, or AI chat window.

@@ -6,18 +6,21 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    name: Build & Publish Release (${{ github.ref_name }})
+  bundle:
+    name: Verify & Bundle (${{ github.ref_name }})
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Validate release tag format
+        id: meta
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: |
@@ -25,6 +28,7 @@ jobs:
             echo "Invalid release tag format: ${TAG_NAME}" >&2
             exit 1
           fi
+          echo "version=${TAG_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Install verification tools
         run: |
@@ -50,6 +54,80 @@ jobs:
             b2sum -l 256 -c BLAKE2BSUMS
             sha256sum -c SHA256SUMS
             jq -e --arg v "$VERSION" '.schema_version == 1 and .version == $v and .primary_algorithm == "blake2b-256"' checksums.json >/dev/null
+          )
+
+      - name: Upload bundled release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arc-bundle
+          path: dist/
+          if-no-files-found: error
+
+  dmg:
+    name: Build macOS DMG (${{ github.ref_name }})
+    needs: bundle
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Download bundled release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: arc-bundle
+          path: dist
+
+      - name: Build unsigned ArcNodeInstaller.dmg
+        run: |
+          bash scripts/build-dmg.sh --install dist/install.sh --out dist/ArcNodeInstaller.dmg --sums-dir dist
+          test -f dist/ArcNodeInstaller.dmg
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arc-dmg
+          path: dist/ArcNodeInstaller.dmg
+          if-no-files-found: error
+
+  publish:
+    name: Publish Release (${{ github.ref_name }})
+    needs: [bundle, dmg]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install checksum tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends jq coreutils gnupg
+
+      - name: Download bundled release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: arc-bundle
+          path: dist
+
+      - name: Download macOS DMG
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: arc-dmg
+          path: dist
+
+      - name: Record DMG in checksum manifests
+        run: |
+          bash scripts/record-asset.sh --dir dist --file dist/ArcNodeInstaller.dmg
+          (
+            cd dist
+            b2sum -l 256 -c BLAKE2BSUMS
+            sha256sum -c SHA256SUMS
+            jq -e '.assets["ArcNodeInstaller.dmg"].sha256 | test("^[0-9a-f]{64}$")' checksums.json >/dev/null
+            grep -F "ArcNodeInstaller.dmg" SHA256SUMS >/dev/null
+            grep -F "ArcNodeInstaller.dmg" FINGERPRINT >/dev/null
           )
 
       - name: Optionally GPG-sign BLAKE2BSUMS
@@ -84,7 +162,12 @@ jobs:
         run: |
           INST_B2="$(awk '$2 == "install.sh" {print $1}' dist/BLAKE2BSUMS)"
           CLI_B2="$(awk '$2 == "arc-node" {print $1}' dist/BLAKE2BSUMS)"
+          DMG_B2="$(awk '$2 == "ArcNodeInstaller.dmg" {print $1}' dist/BLAKE2BSUMS)"
           INST_SHA="$(awk '$2 == "install.sh" {print $1}' dist/SHA256SUMS)"
+          CLI_SHA="$(awk '$2 == "arc-node" {print $1}' dist/SHA256SUMS)"
+          DMG_SHA="$(awk '$2 == "ArcNodeInstaller.dmg" {print $1}' dist/SHA256SUMS)"
+          INST_FP="$(jq -r '.assets["install.sh"].fingerprint' dist/checksums.json)"
+          DMG_FP="$(jq -r '.assets["ArcNodeInstaller.dmg"].fingerprint' dist/checksums.json)"
           SIG_NOTE="Unsigned (configure \`GPG_PRIVATE_KEY\` repository secret to emit \`BLAKE2BSUMS.asc\`)."
           if [ "$SIGNED" = "true" ]; then
             SIG_NOTE="Detached GPG signature attached as \`BLAKE2BSUMS.asc\`."
@@ -96,23 +179,48 @@ jobs:
 
           ### Quick Install (macOS / Linux / WSL2)
           \`\`\`bash
-          curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/download/${TAG_NAME}/install.sh | bash
+          curl -fsSL https://github.com/johanf11/arc-node-installer/releases/download/${TAG_NAME}/install.sh | bash
           \`\`\`
+
+          ### macOS disk image
+          Direct download: [\`ArcNodeInstaller.dmg\`](https://github.com/johanf11/arc-node-installer/releases/download/${TAG_NAME}/ArcNodeInstaller.dmg)
+
+          Latest stable URL: \`https://github.com/johanf11/arc-node-installer/releases/latest/download/ArcNodeInstaller.dmg\`
+
+          This DMG is **unsigned and not notarized**. If Gatekeeper blocks it, right-click the DMG and choose **Open**, or run \`xattr -dr com.apple.quarantine ArcNodeInstaller.dmg\`.
+
+          ### Hash Security Fingerprint
+          Compare these short fingerprints with the installer output, [\`FINGERPRINT\`](https://github.com/johanf11/arc-node-installer/releases/download/${TAG_NAME}/FINGERPRINT), and arcxbt.com:
+
+          | Asset | Fingerprint | SHA-256 |
+          | :--- | :--- | :--- |
+          | \`install.sh\` | \`${INST_FP}\` | \`${INST_SHA}\` |
+          | \`ArcNodeInstaller.dmg\` | \`${DMG_FP}\` | \`${DMG_SHA}\` |
+          | \`arc-node\` | — | \`${CLI_SHA}\` |
+
+          Checksums for every artifact are in [\`SHA256SUMS\`](https://github.com/johanf11/arc-node-installer/releases/download/${TAG_NAME}/SHA256SUMS).
 
           ### Integrity Checksums (Primary: \`BLAKE2b-256\`)
           | Asset | \`BLAKE2b-256\` (Primary) |
           | :--- | :--- |
           | \`install.sh\` | \`${INST_B2}\` |
           | \`arc-node\` | \`${CLI_B2}\` |
+          | \`ArcNodeInstaller.dmg\` | \`${DMG_B2}\` |
 
+          - **Verify (SHA-256, stock macOS):**
+            \`\`\`bash
+            curl -fsSLO https://github.com/johanf11/arc-node-installer/releases/download/${TAG_NAME}/install.sh
+            curl -fsSLO https://github.com/johanf11/arc-node-installer/releases/download/${TAG_NAME}/SHA256SUMS
+            shasum -a 256 -c SHA256SUMS --ignore-missing
+            \`\`\`
           - **Verify (primary \`BLAKE2b-256\`):**
             \`\`\`bash
-            curl -fsSLO https://github.com/buildquietly11/arc-node-installer/releases/download/${TAG_NAME}/install.sh
-            curl -fsSLO https://github.com/buildquietly11/arc-node-installer/releases/download/${TAG_NAME}/BLAKE2BSUMS
+            curl -fsSLO https://github.com/johanf11/arc-node-installer/releases/download/${TAG_NAME}/BLAKE2BSUMS
             b2sum -l 256 -c BLAKE2BSUMS --ignore-missing
             \`\`\`
-          - **Secondary fallback (\`SHA-256\`, stock macOS without \`b2sum\`):** \`install.sh\` = \`${INST_SHA}\` (full manifest in \`SHA256SUMS\` and \`checksums.json\`).
           - **GPG Signature:** ${SIG_NOTE}
+
+          The installer verifies pinned SHA-256 hashes of Bitcoin Knots and \`ratum-gateway\` **before** extracting those archives, and aborts on mismatch.
           EOF_NOTES
 
       - name: Publish GitHub Release
@@ -121,7 +229,15 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
           SIGNED: ${{ steps.gpg_sign.outputs.signed }}
         run: |
-          ASSETS=(dist/install.sh dist/arc-node dist/BLAKE2BSUMS dist/SHA256SUMS dist/checksums.json)
+          ASSETS=(
+            dist/install.sh
+            dist/arc-node
+            dist/ArcNodeInstaller.dmg
+            dist/BLAKE2BSUMS
+            dist/SHA256SUMS
+            dist/FINGERPRINT
+            dist/checksums.json
+          )
           if [ "$SIGNED" = "true" ]; then
             ASSETS+=(dist/BLAKE2BSUMS.asc)
           fi

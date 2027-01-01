@@ -60,4 +60,5 @@ bats tests/install.bats
 jq . config/pools.json config/datum_gateway_config.example.json
 bash tests/verify_config.sh
 bash scripts/bundle.sh && (cd dist && b2sum -l 256 -c BLAKE2BSUMS && sha256sum -c SHA256SUMS)
+# macOS DMG (Release + macos-latest CI): bash scripts/build-dmg.sh --install dist/install.sh --out dist/ArcNodeInstaller.dmg --sums-dir dist
 ```

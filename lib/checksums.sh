@@ -144,12 +144,72 @@ arc_verify_sha256() {
 
   actual_lc="$(arc_sha256_file "$target")" || return 1
   if [ "$actual_lc" != "$expected_lc" ]; then
-    printf 'SHA-256 mismatch for %s\n' "$(basename "$target")" >&2
+    printf 'SHA-256 MISMATCH for %s — refusing to install a tampered or unexpected file.\n' "$(basename "$target")" >&2
     printf '  expected: %s\n' "$expected_lc" >&2
     printf '  actual  : %s\n' "$actual_lc" >&2
+    printf '  expected fingerprint: %s\n' "$(arc_short_fingerprint "$expected_lc")" >&2
+    printf '  actual fingerprint  : %s\n' "$(arc_short_fingerprint "$actual_lc")" >&2
     return 1
   fi
   return 0
+}
+
+# Short human-readable Hash Security Fingerprint: first 16 hex chars of a
+# SHA-256 digest, grouped as XXXX XXXX XXXX XXXX for website/README comparison.
+arc_short_fingerprint() {
+  local digest digest_lc
+  digest="${1:-}"
+  digest_lc="$(LC_ALL=C printf '%s' "$digest" | tr '[:upper:]' '[:lower:]')"
+  if ! [[ "$digest_lc" =~ ^[0-9a-f]{64}$ ]]; then
+    printf 'Fingerprint error: expected a 64-character SHA-256 hex digest.\n' >&2
+    return 1
+  fi
+  printf '%s %s %s %s\n' \
+    "${digest_lc:0:4}" \
+    "${digest_lc:4:4}" \
+    "${digest_lc:8:4}" \
+    "${digest_lc:12:4}"
+}
+
+arc_file_fingerprint() {
+  local target="${1:-}"
+  local sha
+  sha="$(arc_sha256_file "$target")" || return 1
+  arc_short_fingerprint "$sha"
+}
+
+arc_blake2b256_file() {
+  local target="${1:-}"
+  local cand=""
+  if [ -z "$target" ] || [ ! -f "$target" ]; then
+    printf 'BLAKE2b-256 error: file not found: %s\n' "$target" >&2
+    return 1
+  fi
+
+  for cand in \
+    "$(command -v b2sum 2>/dev/null || true)" \
+    "$(command -v gb2sum 2>/dev/null || true)" \
+    "/opt/homebrew/opt/coreutils/libexec/gnubin/b2sum" \
+    "/usr/local/opt/coreutils/libexec/gnubin/b2sum"
+  do
+    if [ -n "$cand" ] && [ -x "$cand" ]; then
+      "$cand" -l 256 "$target" | awk '{print $1}' | tr '[:upper:]' '[:lower:]'
+      return 0
+    fi
+  done
+
+  printf 'BLAKE2b-256 error: b2sum is not installed.\n' >&2
+  return 1
+}
+
+arc_print_verified_digest() {
+  local label="${1:-file}"
+  local target="${2:-}"
+  local sha fp
+  sha="$(arc_sha256_file "$target")" || return 1
+  fp="$(arc_short_fingerprint "$sha")" || return 1
+  printf '  %s SHA-256     : %s\n' "$label" "$sha"
+  printf '  %s fingerprint : %s\n' "$label" "$fp"
 }
 
 arc_prepare_macos_binary() {
@@ -276,7 +336,13 @@ arc_download_and_verify() {
     curl "${curl_proto[@]+"${curl_proto[@]}"}" -fsSL --retry 3 --retry-delay 2 \
       --connect-timeout 15 --max-time 600 -o "$archive_path" "$url" || exit 1
 
-    arc_verify_sha256 "$archive_path" "$expected_sha256" || exit 1
+    if ! arc_verify_sha256 "$archive_path" "$expected_sha256"; then
+      printf 'Aborting: checksum verification failed for %s. The download was not extracted or installed.\n' "$filename" >&2
+      exit 1
+    fi
+    printf 'SHA-256 verified for %s\n' "$filename"
+    printf '  SHA-256     : %s\n' "$(arc_sha256_file "$archive_path")"
+    printf '  fingerprint : %s\n' "$(arc_file_fingerprint "$archive_path")"
 
     # Reject Tar-Slip archives (absolute paths or ".." traversal segments) before extracting.
     tar -tzf "$archive_path" > "${tmp_dir}/listing" || exit 1

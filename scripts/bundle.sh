@@ -4,7 +4,8 @@
 #   - dist/install.sh      (self-contained single-file installer for curl | bash)
 #   - dist/arc-node        (self-contained standalone CLI executable)
 #   - dist/BLAKE2BSUMS     (primary BLAKE2b-256 integrity manifest)
-#   - dist/SHA256SUMS      (secondary SHA-256 fallback for stock macOS without b2sum)
+#   - dist/SHA256SUMS      (SHA-256 manifest for every release artifact; stock macOS)
+#   - dist/FINGERPRINT     (short human-readable Hash Security Fingerprint)
 #   - dist/checksums.json  (machine-readable manifest for web UIs & GitHub Releases)
 #
 # Compatible with stock macOS /bin/bash 3.2.57+ and Linux/WSL2 Bash.
@@ -115,6 +116,15 @@ _sha256_file() {
 _blake2b256_file() {
   local target="$1"
   "$B2SUM_BIN" -l 256 "$target" | awk '{print $1}'
+}
+
+_short_fingerprint() {
+  local digest="$1"
+  printf '%s %s %s %s' \
+    "${digest:0:4}" \
+    "${digest:4:4}" \
+    "${digest:8:4}" \
+    "${digest:12:4}"
 }
 
 _assert_no_sentinel() {
@@ -345,6 +355,18 @@ STAGED_SHASUMS="${TMP_DIR}/SHA256SUMS"
   printf '%s  install.sh\n' "$INST_SHA"
 } > "$STAGED_SHASUMS"
 
+CLI_FP="$(_short_fingerprint "$CLI_SHA")"
+INST_FP="$(_short_fingerprint "$INST_SHA")"
+
+STAGED_FP="${TMP_DIR}/FINGERPRINT"
+{
+  printf '# Arc Node Installer Hash Security Fingerprint (v%s)\n' "$RELEASE_VERSION"
+  printf '# Short form is the first 16 hex digits of SHA-256, grouped as XXXX XXXX XXXX XXXX.\n'
+  printf '# Compare the installer line against the GitHub Release, README, or arcxbt.com.\n'
+  printf 'install.sh  %s  %s\n' "$INST_FP" "$INST_SHA"
+  printf 'arc-node    %s  %s\n' "$CLI_FP" "$CLI_SHA"
+} > "$STAGED_FP"
+
 STAGED_JSON="${TMP_DIR}/checksums.json"
 cat <<EOF_MANIFEST > "$STAGED_JSON"
 {
@@ -352,6 +374,7 @@ cat <<EOF_MANIFEST > "$STAGED_JSON"
   "version": "${RELEASE_VERSION}",
   "primary_algorithm": "blake2b-256",
   "secondary_algorithm": "sha256",
+  "fingerprint_algorithm": "sha256-16",
   "repository": "buildquietly11/arc-node-installer",
   "knots_version": "${KNOTS_VER}",
   "ratum_version": "${RATUM_VER}",
@@ -359,11 +382,13 @@ cat <<EOF_MANIFEST > "$STAGED_JSON"
     "arc-node": {
       "blake2b_256": "${CLI_B2}",
       "sha256": "${CLI_SHA}",
+      "fingerprint": "${CLI_FP}",
       "size_bytes": ${CLI_BYTES}
     },
     "install.sh": {
       "blake2b_256": "${INST_B2}",
       "sha256": "${INST_SHA}",
+      "fingerprint": "${INST_FP}",
       "size_bytes": ${INST_BYTES}
     }
   }
@@ -376,7 +401,7 @@ fi
 
 # 6. Atomically install outputs into OUT_DIR.
 mkdir -p "$OUT_DIR" || _die "Failed to create ${OUT_DIR}"
-for pair in "arc-node:0755" "install.sh:0755" "BLAKE2BSUMS:0644" "SHA256SUMS:0644" "checksums.json:0644"; do
+for pair in "arc-node:0755" "install.sh:0755" "BLAKE2BSUMS:0644" "SHA256SUMS:0644" "FINGERPRINT:0644" "checksums.json:0644"; do
   fname="${pair%:*}"
   fmode="${pair##*:}"
   out_tmp="$(umask 077; mktemp "${OUT_DIR}/.tmp.XXXXXX")" || _die "mktemp failed in ${OUT_DIR}"
@@ -398,4 +423,8 @@ done
 
 printf '[bundle][OK] Built v%s release assets in %s\n' "$RELEASE_VERSION" "$OUT_DIR"
 printf '  install.sh  BLAKE2b-256 : %s (%s bytes)\n' "$INST_B2" "$INST_BYTES"
+printf '  install.sh  SHA-256     : %s\n' "$INST_SHA"
+printf '  install.sh  fingerprint : %s\n' "$INST_FP"
 printf '  arc-node    BLAKE2b-256 : %s (%s bytes)\n' "$CLI_B2" "$CLI_BYTES"
+printf '  arc-node    SHA-256     : %s\n' "$CLI_SHA"
+printf '  arc-node    fingerprint : %s\n' "$CLI_FP"

@@ -109,8 +109,44 @@ Options:
   --no-launch                       Write configs/install binaries without starting services
   --dry-run                         Validate inputs & print planned actions (no writes)
   --non-interactive                 Fail fast on missing flags instead of prompting
+  --print-fingerprint               Print this installer's Hash Security Fingerprint and exit
   -h, --help                        Print this help message
 EOF_USAGE
+}
+
+_arc_installer_self_path() {
+  if [ -n "${SCRIPT_DIR:-}" ] && [ -f "${SCRIPT_DIR}/install.sh" ]; then
+    printf '%s\n' "${SCRIPT_DIR}/install.sh"
+    return 0
+  fi
+  case "${0:-}" in
+    ""|bash|*/bash|sh|*/sh|-bash|-sh|-|main)
+      return 1
+      ;;
+  esac
+  if [ -f "$0" ]; then
+    printf '%s\n' "$0"
+    return 0
+  fi
+  return 1
+}
+
+_print_hash_security_fingerprint() {
+  local self_path sha fp
+  printf '\n%sHash Security Fingerprint%s\n' "$_C_BOLD" "$_C_RESET"
+  if self_path="$(_arc_installer_self_path)"; then
+    sha="$(arc_sha256_file "$self_path")" || return 1
+    fp="$(arc_short_fingerprint "$sha")" || return 1
+    printf '  Installer     : %s\n' "$fp"
+    printf '  SHA-256       : %s\n' "$sha"
+    printf '  Compare with  : SHA256SUMS / FINGERPRINT on the GitHub Release, README, or arcxbt.com\n'
+  else
+    printf '  Installer     : unavailable (this session was piped from stdin)\n'
+    printf '  Next step     : download install.sh, then run: shasum -a 256 install.sh\n'
+    printf '                  Compare the digest and fingerprint against SHA256SUMS before executing.\n'
+  fi
+  printf '  Upstream pins : Bitcoin Knots %s · ratum-gateway v%s (SHA-256 verified before extract)\n\n' \
+    "$ARC_KNOTS_VERSION" "$ARC_RATUM_VERSION"
 }
 
 _read_default_pool_pubkey() {
@@ -349,6 +385,7 @@ main() {
   local dry_run="false"
   local non_interactive="false"
   local interactive="false"
+  local print_fingerprint="false"
 
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -418,6 +455,8 @@ main() {
         dry_run="true"; shift ;;
       --non-interactive)
         non_interactive="true"; shift ;;
+      --print-fingerprint)
+        print_fingerprint="true"; shift ;;
       -h|--help)
         usage; return 0 ;;
       *)
@@ -452,6 +491,11 @@ main() {
   export ARC_CONFIG_DIR="$config_dir"
   export ARC_DRY_RUN="$dry_run"
 
+  if [ "$print_fingerprint" = "true" ]; then
+    _print_hash_security_fingerprint
+    return 0
+  fi
+
   arc_detect_platform || return 1
 
   # Determine whether to run the 5-step interactive wizard.
@@ -463,6 +507,7 @@ main() {
   fi
 
   _print_hardware_banner
+  _print_hash_security_fingerprint
 
   # Step 1: Public receiving address
   local addr_type=""
@@ -755,8 +800,10 @@ EOF_RATUM
     _log_info "Pinned Verified Binaries (${ARC_OS}/${ARC_ARCH})"
     printf '  Bitcoin Knots      : %s\n' "$knots_file"
     printf '    SHA-256          : %s\n' "$knots_sha"
+    printf '    fingerprint      : %s\n' "$(arc_short_fingerprint "$knots_sha")"
     printf '  ratum-gateway      : %s\n' "$ratum_file"
     printf '    SHA-256          : %s\n' "$ratum_sha"
+    printf '    fingerprint      : %s\n' "$(arc_short_fingerprint "$ratum_sha")"
     printf '\n'
     _log_info "Planned Config Outputs (mode 0600, dirs 0700)"
     printf '  %s/bitcoin.conf\n' "$knots_dir"

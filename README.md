@@ -19,16 +19,54 @@ Or pin `v1.0.0` explicitly:
 curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/download/v1.0.0/install.sh | bash
 ```
 
+### macOS disk image
+
+Direct download (stable filename on every tagged release):
+
+```text
+https://github.com/johanf11/arc-node-installer/releases/latest/download/ArcNodeInstaller.dmg
+```
+
+Checksums for that DMG and every other release artifact are published in:
+
+```text
+https://github.com/johanf11/arc-node-installer/releases/latest/download/SHA256SUMS
+```
+
+The DMG is currently **unsigned and not notarized**. If Gatekeeper blocks it, right-click `ArcNodeInstaller.dmg` and choose **Open**, or run:
+
+```bash
+xattr -dr com.apple.quarantine ArcNodeInstaller.dmg
+```
+
+Then open **Install Arc Node.command** (right-click → Open the first time).
+
+### Hash Security Fingerprint
+
+Each release publishes a short fingerprint: the first 16 hex digits of the artifact SHA-256, grouped as `XXXX XXXX XXXX XXXX`. Compare the value printed by the installer with the GitHub Release notes, [`FINGERPRINT`](https://github.com/johanf11/arc-node-installer/releases/latest/download/FINGERPRINT), [`checksums.json`](https://github.com/johanf11/arc-node-installer/releases/latest/download/checksums.json), or arcxbt.com.
+
+```bash
+# Print the fingerprint of a downloaded installer
+bash install.sh --print-fingerprint
+
+# Or compute it yourself (stock macOS / Linux)
+shasum -a 256 install.sh          # macOS
+sha256sum install.sh              # Linux
+```
+
+The installer also verifies the pinned SHA-256 of Bitcoin Knots and `ratum-gateway` **before** extracting those archives, and aborts if a digest does not match.
+
 ### Verify Before Executing
 
 ```bash
-curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh -o install.sh
-curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/BLAKE2BSUMS -o BLAKE2BSUMS
-b2sum -l 256 -c BLAKE2BSUMS --ignore-missing   # primary BLAKE2b integrity check
+curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/install.sh -o install.sh
+curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/SHA256SUMS -o SHA256SUMS
+shasum -a 256 -c SHA256SUMS --ignore-missing   # stock macOS
+# sha256sum -c SHA256SUMS --ignore-missing     # Linux
 
-# Stock macOS fallback (when b2sum is not preinstalled):
-curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/SHA256SUMS -o SHA256SUMS
-shasum -a 256 -c SHA256SUMS --ignore-missing
+# Primary BLAKE2b-256 manifest (requires b2sum / coreutils):
+curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/BLAKE2BSUMS -o BLAKE2BSUMS
+b2sum -l 256 -c BLAKE2BSUMS --ignore-missing
 ```
 
 ---
@@ -76,7 +114,7 @@ arc-node set-tunnel --clear
 ## Key Guarantees
 
 - **Zero Key Custody**: Accepts only public Bitcoin (Blake2b) mainnet receiving addresses (`bc1q...`, `bc1p...`, `1...`, `3...`) with full checksum verification. Never asks for, stores, or logs private keys or seed phrases.
-- **Native Blake2b Stack**: Pins verified **Bitcoin Knots `29.4.3.knots20260508`** and **`iohzrd/ratum` `v0.1.74` (`ratum-gateway`)** binaries. Release integrity leads with **`BLAKE2BSUMS`**, keeping `SHA256SUMS` as a secondary fallback for stock macOS.
+- **Native Blake2b Stack**: Pins verified **Bitcoin Knots `29.4.3.knots20260508`** and **`iohzrd/ratum` `v0.1.74` (`ratum-gateway`)** binaries. Release integrity leads with **`BLAKE2BSUMS`**, and **`SHA256SUMS`** lists a SHA-256 for every release artifact (including `ArcNodeInstaller.dmg`). The installer prints a short **Hash Security Fingerprint** you can compare with the Release page or arcxbt.com.
 - **Loopback Isolation**: Binds JSON-RPC (`127.0.0.1:8332`) and gateway APIs (`127.0.0.1:7152`, `127.0.0.1:8000`) strictly to loopback with ephemeral `.cookie` authentication.
 - **Zero Lock-In**: Defaults to **Arc Mining Pool** (`datum.arcxbt.com:23335`) while keeping third-party DATUM pools and 0%-fee Solo mode one local command away (`arc-node switch-pool`).
 - **Paired Read-Only Dashboard**: Monitor sync, templates, and Stratum readiness on [`https://pool-server.vercel.app/my-node`](https://pool-server.vercel.app/my-node) (`--no-telemetry` disables all outbound status pushes).

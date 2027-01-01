@@ -13,9 +13,12 @@
 
 3. **Supply-Chain Verification**
    - ArcXBT release builds publish **`BLAKE2BSUMS` / `BLAKE2BSUMS.asc` (`BLAKE2b-256`) as the primary release integrity checksum** alongside `checksums.json` (`blake2b_256` primary, `sha256` secondary fallback for stock macOS hosts lacking `b2sum`).
+   - **`SHA256SUMS` lists a SHA-256 for every release artifact**, including `install.sh`, `arc-node`, and `ArcNodeInstaller.dmg`.
+   - Each artifact also has a short **Hash Security Fingerprint** (first 16 hex digits of its SHA-256, grouped as `XXXX XXXX XXXX XXXX`) in `FINGERPRINT`, `checksums.json`, and the GitHub Release notes. The installer prints this fingerprint so users can compare it with the Release page, README, or arcxbt.com.
    - All upstream archives (Bitcoin Knots `29.4.3.knots20260508` and `iohzrd/ratum` `v0.1.74`) are downloaded over HTTPS into an isolated `mktemp -d` directory and verified **strictly before extraction** against their pinned upstream publisher digests (`SHA-256` manifests published by Bitcoin Knots and `iohzrd/ratum`).
-   - Any checksum mismatch aborts immediately with exit code `1` and removes temporary files.
+   - Any checksum mismatch aborts immediately with exit code `1`, prints the expected and actual digests, and removes temporary files. Nothing from the failed archive is installed.
    - Optional GPG signature verification (`BLAKE2BSUMS.asc` / upstream `SHA256SUMS.asc`) runs when `gpg` is installed.
+   - The macOS `ArcNodeInstaller.dmg` is currently unsigned and not notarized. Gatekeeper may require right-click → Open, **Privacy & Security → Open Anyway**, or `xattr -dr com.apple.quarantine ArcNodeInstaller.dmg`.
 
 4. **Least Privilege**
    - Local mode (`--mode local`) installs strictly inside `$HOME/.arcxbt/` (`0700` directories, `0600` config files) and never invokes `sudo`.
@@ -26,16 +29,29 @@
 Rather than piping directly to `bash`, security-conscious operators can download, verify, and inspect the release script first:
 
 ```bash
-curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh -o install.sh
-curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/BLAKE2BSUMS -o BLAKE2BSUMS
-b2sum -l 256 -c BLAKE2BSUMS --ignore-missing   # primary BLAKE2b-256 check (macOS w/ coreutils: brew install coreutils)
+curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/install.sh -o install.sh
+curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/SHA256SUMS -o SHA256SUMS
+shasum -a 256 -c SHA256SUMS --ignore-missing   # stock macOS
+# sha256sum -c SHA256SUMS --ignore-missing     # Linux
 
-# Stock macOS fallback (when b2sum is not preinstalled):
-curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/SHA256SUMS -o SHA256SUMS
-shasum -a 256 -c SHA256SUMS --ignore-missing
+# Compare the short Hash Security Fingerprint:
+bash install.sh --print-fingerprint
+curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/FINGERPRINT
+
+# Primary BLAKE2b-256 check (macOS w/ coreutils: brew install coreutils):
+curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/BLAKE2BSUMS -o BLAKE2BSUMS
+b2sum -l 256 -c BLAKE2BSUMS --ignore-missing
 
 less install.sh
 bash install.sh --dry-run
+```
+
+macOS DMG:
+
+```bash
+curl -fsSLO https://github.com/johanf11/arc-node-installer/releases/latest/download/ArcNodeInstaller.dmg
+curl -fsSLO https://github.com/johanf11/arc-node-installer/releases/latest/download/SHA256SUMS
+shasum -a 256 -c SHA256SUMS --ignore-missing
 ```
 
 ## Reporting a Vulnerability

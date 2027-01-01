@@ -1150,8 +1150,12 @@ EOF_M3_CURL
     (.assets["install.sh"].blake2b_256 | test("^[0-9a-f]{64}$")) and
     (.assets["install.sh"].sha256 | test("^[0-9a-f]{64}$")) and
     (.assets["arc-node"].blake2b_256 | test("^[0-9a-f]{64}$")) and
-    (.assets["arc-node"].sha256 | test("^[0-9a-f]{64}$"))
+    (.assets["arc-node"].sha256 | test("^[0-9a-f]{64}$")) and
+    (.assets["install.sh"].fingerprint | test("^[0-9a-f]{4}( [0-9a-f]{4}){3}$")) and
+    (.assets["arc-node"].fingerprint | test("^[0-9a-f]{4}( [0-9a-f]{4}){3}$"))
   ' "${out_a}/checksums.json" >/dev/null
+  grep -F "install.sh" "${out_a}/FINGERPRINT" >/dev/null
+  cmp -s "${out_a}/FINGERPRINT" "${out_b}/FINGERPRINT"
 
   (
     cd "$out_a"
@@ -1179,6 +1183,8 @@ EOF_M3_CURL
     --address "$VALID_P2WPKH" --worker pipe-rig < "${iso_run}/install.sh"
   [ "$status" -eq 0 ]
   [[ "$output" == *"Dry run completed cleanly"* ]]
+  [[ "$output" == *"Hash Security Fingerprint"* ]]
+  [[ "$output" == *"unavailable (this session was piped from stdin)"* ]]
 
   # 2. Isolated file execution installing embedded pools.json, arc-node, and lib/*.sh
   ARC_SKIP_DOWNLOAD=1 ARC_SKIP_LOCAL_SYMLINK=1 \
@@ -1560,6 +1566,92 @@ EOF_MOCK
   grep -Fq "ARC_TUNNEL_ENDPOINT=''" "${st_dir}/config/state.env"
   ! grep -Fq '0.tcp.ngrok.io:27721' "${st_dir}/config/state.env"
   grep -Fq '/api/node-status' "$curl_log"
+}
+
+@test "checksums: short Hash Security Fingerprint is derived from SHA-256" {
+  local digest fp
+  digest="5c1a8a4df75acde2f15accc4358c678c3597b0244206ba472774e10cf9e86115"
+  fp="$(arc_short_fingerprint "$digest")"
+  [ "$fp" = "5c1a 8a4d f75a cde2" ]
+
+  run arc_short_fingerprint "not-a-digest"
+  [ "$status" -ne 0 ]
+}
+
+@test "install.sh: --print-fingerprint prints SHA-256 and short fingerprint" {
+  local sha fp
+  sha="$(arc_sha256_file "${REPO_ROOT}/install.sh")"
+  fp="$(arc_short_fingerprint "$sha")"
+
+  run bash "${REPO_ROOT}/install.sh" --print-fingerprint
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Hash Security Fingerprint"* ]]
+  [[ "$output" == *"$fp"* ]]
+  [[ "$output" == *"$sha"* ]]
+}
+
+@test "install.sh: dry-run prints Hash Security Fingerprint and pinned upstream fingerprints" {
+  run bash "${REPO_ROOT}/install.sh" --dry-run --non-interactive \
+    --address "$VALID_P2WPKH" --worker fp-rig
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Hash Security Fingerprint"* ]]
+  [[ "$output" == *"fingerprint"* ]]
+  [[ "$output" == *"5c1a8a4df75acde2f15accc4358c678c3597b0244206ba472774e10cf9e86115"* || "$output" == *"4c67f1139b668fc3b98e339dd16112c636b2c0f42c2294b98fb92d1d27943e24"* || "$output" == *"43fc171bba9b54944b69790ea77bb81b4214ec1f8b54862dd927a380fbcb9d57"* || "$output" == *"ec968672b3733751c09f3805987bd1962a4a033737d4d9334328f77298b5d7b0"* ]]
+}
+
+@test "checksums: SHA-256 mismatch fails loudly and does not install" {
+  local pkg_root="${TEST_TMP}/pkg-mismatch/nested/bin"
+  local archive="${TEST_TMP}/mismatch.tar.gz"
+  local dest="${TEST_TMP}/mismatch-installed"
+  mkdir -p "$pkg_root"
+  printf '#!/usr/bin/env bash\necho "ratum-gateway 0.1.74"\n' > "${pkg_root}/ratum-gateway"
+  chmod 0755 "${pkg_root}/ratum-gateway"
+  tar -czf "$archive" -C "${TEST_TMP}/pkg-mismatch" .
+
+  local bad_sha
+  bad_sha="$(awk 'BEGIN{for(i=0;i<64;i++) printf "0"}')"
+
+  ARC_ALLOW_FILE_URL=1 run arc_download_and_verify "file://${archive}" "mismatch.tar.gz" "$bad_sha" "$dest" ratum-gateway
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"SHA-256 MISMATCH"* ]]
+  [[ "$output" == *"refusing to install"* ]]
+  [[ "$output" == *"Aborting: checksum verification failed"* ]]
+  [ ! -e "${dest}/ratum-gateway" ]
+}
+
+@test "record-asset.sh: records an extra artifact in SHA256SUMS, BLAKE2BSUMS, FINGERPRINT, and checksums.json" {
+  local dist_dir="${TEST_TMP}/dist-record"
+  bash "${REPO_ROOT}/scripts/bundle.sh" --out "$dist_dir" --version "1.0.0"
+  printf 'fake-dmg-bytes\n' > "${dist_dir}/ArcNodeInstaller.dmg"
+
+  bash "${REPO_ROOT}/scripts/record-asset.sh" --dir "$dist_dir" --file "${dist_dir}/ArcNodeInstaller.dmg"
+
+  grep -E '^[0-9a-f]{64}  ArcNodeInstaller.dmg$' "${dist_dir}/SHA256SUMS"
+  grep -E '^[0-9a-f]{64}  ArcNodeInstaller.dmg$' "${dist_dir}/BLAKE2BSUMS"
+  grep -F "ArcNodeInstaller.dmg" "${dist_dir}/FINGERPRINT"
+  jq -e '.assets["ArcNodeInstaller.dmg"].sha256 | test("^[0-9a-f]{64}$")' "${dist_dir}/checksums.json" >/dev/null
+
+  (
+    cd "$dist_dir"
+    b2sum -l 256 -c BLAKE2BSUMS >/dev/null
+    if command -v sha256sum >/dev/null 2>&1; then
+      sha256sum -c SHA256SUMS >/dev/null
+    else
+      shasum -a 256 -c SHA256SUMS >/dev/null
+    fi
+  )
+}
+
+@test "build-dmg.sh: refuses to run off macOS and documents ArcNodeInstaller.dmg" {
+  run bash "${REPO_ROOT}/scripts/build-dmg.sh" --help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"ArcNodeInstaller.dmg"* ]]
+
+  if [ "$(uname -s)" != "Darwin" ]; then
+    run bash "${REPO_ROOT}/scripts/build-dmg.sh" --install "${REPO_ROOT}/install.sh" --out "${TEST_TMP}/ArcNodeInstaller.dmg"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"requires macOS"* ]]
+  fi
 }
 
 

@@ -17,6 +17,7 @@ jobs:
   verify:
     name: Verify (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -77,7 +78,22 @@ jobs:
             else
               shasum -a 256 -c SHA256SUMS
             fi
-            jq -e '.schema_version == 1 and .primary_algorithm == "blake2b-256"' checksums.json >/dev/null
+            jq -e '.schema_version == 1 and .primary_algorithm == "blake2b-256" and (.assets["install.sh"].fingerprint | test("^[0-9a-f]{4}( [0-9a-f]{4}){3}$"))' checksums.json >/dev/null
+            grep -F "install.sh" FINGERPRINT >/dev/null
+          )
+          bash dist/install.sh --print-fingerprint
+
+      - name: Build unsigned macOS DMG & record checksums
+        if: runner.os == 'macOS'
+        run: |
+          bash scripts/build-dmg.sh --install dist/install.sh --out dist/ArcNodeInstaller.dmg --sums-dir dist
+          bash scripts/record-asset.sh --dir dist --file dist/ArcNodeInstaller.dmg
+          (
+            cd dist
+            b2sum -l 256 -c BLAKE2BSUMS
+            shasum -a 256 -c SHA256SUMS
+            jq -e '.assets["ArcNodeInstaller.dmg"].sha256 | test("^[0-9a-f]{64}$")' checksums.json >/dev/null
+            test -f ArcNodeInstaller.dmg
           )
 
       - name: Smoke test standalone dist/install.sh (isolated dir + stdin pipe)
