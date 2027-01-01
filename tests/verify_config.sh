@@ -78,9 +78,12 @@ jq -e '
   .profiles.arc_primary.pool_pubkey_status == "live" and
   (.profiles.arc_primary.pool_pubkey | test("^[0-9a-fA-F]{128}$")) and
   .profiles.arc_primary.fee_bps == 0 and
-  .profiles.arc_primary.fee_intro_bps == 0 and
-  .profiles.arc_primary.fee_standard_bps == 100 and
-  .profiles.arc_primary.fee_intro_ends == null and
+  .profiles.arc_primary.launch_date == null and
+  .profiles.arc_primary.launch_month_days == 30 and
+  .profiles.arc_primary.datum_launch_fee_bps == 0 and
+  .profiles.arc_primary.datum_standard_fee_bps == 100 and
+  .profiles.arc_primary.stratum_launch_fee_bps == 100 and
+  .profiles.arc_primary.stratum_standard_fee_bps == 150 and
   .profiles.arc_primary.optional_charity_split.enabled_by_default == false
 ' "${REPO_ROOT}/config/pools.json" >/dev/null \
   && pass "config/pools.json invariants valid" \

@@ -499,29 +499,67 @@ _arc_pools_arc_primary_field() {
   ' "$pools_file"
 }
 
-# Human fee phrase for DATUM pool summaries. Reads config/pools.json.
-# fee_bps is the fee the pool currently advertises. During the intro that is 0.
+_arc_utc_today() {
+  date -u +%Y-%m-%d
+}
+
+_arc_add_days() {
+  local start="$1"
+  local days="$2"
+  if date -u -d "${start} + ${days} days" +%Y-%m-%d >/dev/null 2>&1; then
+    date -u -d "${start} + ${days} days" +%Y-%m-%d
+  else
+    date -u -j -v+"${days}"d -f "%Y-%m-%d" "$start" +%Y-%m-%d
+  fi
+}
+
+_arc_launch_month_active() {
+  local launch_date="$1"
+  local days="$2"
+  local ends=""
+  if [ -z "$launch_date" ] || [ "$launch_date" = "null" ]; then
+    return 0
+  fi
+  ends="$(_arc_add_days "$launch_date" "$days")" || return 0
+  [ "$(_arc_utc_today)" \< "$ends" ]
+}
+
+# Human fee phrase for DATUM pool summaries. Reads the schedule in config/pools.json.
 arc_datum_fee_phrase() {
   local pool_mode="${1:-pool}"
-  local fee_bps fee_standard fee_ends
+  local launch_date days datum_launch datum_standard stratum_launch stratum_standard
   if [ "$pool_mode" = "solo" ]; then
     printf '%s' "0.00% pool fee in solo mode"
     return 0
   fi
-  fee_bps="$(_arc_pools_arc_primary_field fee_bps 2>/dev/null || true)"
-  fee_standard="$(_arc_pools_arc_primary_field fee_standard_bps 2>/dev/null || true)"
-  fee_ends="$(_arc_pools_arc_primary_field fee_intro_ends 2>/dev/null || true)"
-  [ -n "$fee_bps" ] || fee_bps="0"
-  [ -n "$fee_standard" ] || fee_standard="100"
-  if [ "$fee_bps" = "0" ]; then
-    if [ -n "$fee_ends" ] && [ "$fee_ends" != "null" ]; then
-      printf '0.00%% introductory DATUM pool fee (through %s · %s.%02d%% standard)' \
-        "$fee_ends" "$((fee_standard / 100))" "$((fee_standard % 100))"
+  launch_date="$(_arc_pools_arc_primary_field launch_date 2>/dev/null || true)"
+  days="$(_arc_pools_arc_primary_field launch_month_days 2>/dev/null || true)"
+  datum_launch="$(_arc_pools_arc_primary_field datum_launch_fee_bps 2>/dev/null || true)"
+  datum_standard="$(_arc_pools_arc_primary_field datum_standard_fee_bps 2>/dev/null || true)"
+  stratum_launch="$(_arc_pools_arc_primary_field stratum_launch_fee_bps 2>/dev/null || true)"
+  stratum_standard="$(_arc_pools_arc_primary_field stratum_standard_fee_bps 2>/dev/null || true)"
+  [ -n "$days" ] || days="30"
+  [ -n "$datum_launch" ] || datum_launch="0"
+  [ -n "$datum_standard" ] || datum_standard="100"
+  [ -n "$stratum_launch" ] || stratum_launch="100"
+  [ -n "$stratum_standard" ] || stratum_standard="150"
+  if _arc_launch_month_active "$launch_date" "$days"; then
+    if [ -n "$launch_date" ] && [ "$launch_date" != "null" ]; then
+      printf 'Launch month: %s.%02d%% DATUM (from %s, %s days) · after launch month %s.%02d%% DATUM · hosted Stratum %s.%02d%% now, %s.%02d%% after' \
+        "$((datum_launch / 100))" "$((datum_launch % 100))" "$launch_date" "$days" \
+        "$((datum_standard / 100))" "$((datum_standard % 100))" \
+        "$((stratum_launch / 100))" "$((stratum_launch % 100))" \
+        "$((stratum_standard / 100))" "$((stratum_standard % 100))"
     else
-      printf '0.00%% introductory DATUM pool fee (limited time · %s.%02d%% standard)' \
-        "$((fee_standard / 100))" "$((fee_standard % 100))"
+      printf 'Launch month: %s.%02d%% DATUM (%s days from LAUNCH_DATE; date not set) · after launch month %s.%02d%% DATUM · hosted Stratum %s.%02d%% now, %s.%02d%% after' \
+        "$((datum_launch / 100))" "$((datum_launch % 100))" "$days" \
+        "$((datum_standard / 100))" "$((datum_standard % 100))" \
+        "$((stratum_launch / 100))" "$((stratum_launch % 100))" \
+        "$((stratum_standard / 100))" "$((stratum_standard % 100))"
     fi
     return 0
   fi
-  printf '%s.%02d%% DATUM pool fee' "$((fee_bps / 100))" "$((fee_bps % 100))"
+  printf '%s.%02d%% DATUM pool fee · hosted Stratum %s.%02d%%' \
+    "$((datum_standard / 100))" "$((datum_standard % 100))" \
+    "$((stratum_standard / 100))" "$((stratum_standard % 100))"
 }

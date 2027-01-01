@@ -20,9 +20,12 @@
       "pool_pubkey_status": "live",
       "pool_url": "https://pool-server.vercel.app",
       "fee_bps": 0,
-      "fee_intro_bps": 0,
-      "fee_standard_bps": 100,
-      "fee_intro_ends": null,
+      "launch_date": null,
+      "launch_month_days": 30,
+      "datum_launch_fee_bps": 0,
+      "datum_standard_fee_bps": 100,
+      "stratum_launch_fee_bps": 100,
+      "stratum_standard_fee_bps": 150,
       "pooled_mining_only": true,
       "protocol_v3": true,
       "optional_charity_split": {
@@ -32,7 +35,7 @@
         "proportion": 0.005,
         "address": "REPLACE_WITH_CHARITY_MAINNET_ADDRESS"
       },
-      "notes": "Live 128-hex ratum-prime public key is configured in profiles.arc_primary.pool_pubkey (one-line swap for key rotation). install.sh refuses live pooled startup if a staging placeholder is used. DATUM fee_bps is the fee the pool currently advertises: 0 during the intro, 100 after. fee_intro_ends stays null until the owner sets a date. Charity stays off unless --enable-charity-split is passed."
+      "notes": "Live 128-hex ratum-prime public key is configured in profiles.arc_primary.pool_pubkey (one-line swap for key rotation). install.sh refuses live pooled startup if a staging placeholder is used. launch_date is the single UTC start date for the 30-day launch month; leave it null until the owner sets it. Launch month: DATUM 0 bps, hosted Stratum 100 bps. After launch month: DATUM 100 bps, hosted Stratum 150 bps. fee_bps is the DATUM fee currently in force. Charity stays off unless --enable-charity-split is passed."
     },
     "convoy_example": {
       "display_name": "CONVOY DATUM Pool (Zero Lock-In Template)",

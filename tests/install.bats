@@ -1770,14 +1770,22 @@ EOF_MOCK
   fi
 }
 
-@test "pools.json: DATUM intro fee is 0 bps and the summary phrase has no end date" {
-  jq -e '.profiles.arc_primary.fee_bps == 0 and .profiles.arc_primary.fee_standard_bps == 100 and .profiles.arc_primary.fee_intro_ends == null' \
-    "${REPO_ROOT}/config/pools.json" >/dev/null
+@test "pools.json: launch-month schedule is mirrored and the summary names post-launch fees" {
+  jq -e '
+    .profiles.arc_primary.launch_date == null and
+    .profiles.arc_primary.launch_month_days == 30 and
+    .profiles.arc_primary.datum_launch_fee_bps == 0 and
+    .profiles.arc_primary.datum_standard_fee_bps == 100 and
+    .profiles.arc_primary.stratum_launch_fee_bps == 100 and
+    .profiles.arc_primary.stratum_standard_fee_bps == 150
+  ' "${REPO_ROOT}/config/pools.json" >/dev/null
   SCRIPT_DIR="${REPO_ROOT}"
   run arc_datum_fee_phrase pool
   [ "$status" -eq 0 ]
-  [[ "$output" == *"0.00% introductory DATUM pool fee (limited time · 1.00% standard)"* ]]
-  [[ "$output" != *"through"* ]]
+  [[ "$output" == *"Launch month: 0.00% DATUM"* ]]
+  [[ "$output" == *"after launch month 1.00% DATUM"* ]]
+  [[ "$output" == *"hosted Stratum 1.00% now, 1.50% after"* ]]
+  [[ "$output" == *"date not set"* ]]
 }
 
 @test "build-dmg.sh: refuses an output path that does not end in .dmg" {

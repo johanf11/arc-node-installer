@@ -97,7 +97,7 @@ arc-node preset set max-fees
 
 ## Open questions
 
-- DATUM fee: owner decided introductory `0` bps for DATUM miners, limited time, then `100` bps. Hosted Stratum stays `100` bps. `fee_intro_ends` stays unset until the owner picks a date.
+- Fees: launch month is 30 days from `launch_date`. Launch month: DATUM `0` bps, hosted Stratum `100` bps. After: DATUM `100` bps, hosted Stratum `150` bps. Leave `launch_date` unset until the owner picks it.
 - Whether `knots-filtered` should stay at 42 bytes or use the Knots default of 83.
 
 ## What Arc_Mining_MVP needs
