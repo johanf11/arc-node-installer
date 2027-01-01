@@ -563,3 +563,16 @@ arc_datum_fee_phrase() {
     "$((datum_standard / 100))" "$((datum_standard % 100))" \
     "$((stratum_standard / 100))" "$((stratum_standard % 100))"
 }
+
+# Backup pool for DATUM miners. Empty in solo mode.
+arc_failover_summary() {
+  local pool_mode="${1:-pool}"
+  local worker="${2:-}"
+  if [ "$pool_mode" = "solo" ]; then
+    return 0
+  fi
+  printf '  FAILOVER BACKUP POOL:\n'
+  printf '    stratum+tcp://stratum.arcxbt.com:23334\n'
+  printf '    Username: %s\n' "$worker"
+  printf '    Failover only — skips DATUM, Arc builds the block, billed at the Stratum rate.\n'
+}

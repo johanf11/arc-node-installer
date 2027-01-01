@@ -334,6 +334,8 @@ file_mode() {
   [[ "$output" == *"blockmaxweight=785000"* ]]
   [[ "$output" == *"blockreservedweight=66000"* ]]
   [[ "$output" == *"MININGRIGRENTALS"* ]]
+  [[ "$output" == *"stratum+tcp://stratum.arcxbt.com:23334"* ]]
+  [[ "$output" == *"Failover only — skips DATUM, Arc builds the block, billed at the Stratum rate."* ]]
   [[ "$output" == *"25,920 blocks"* ]]
   [[ "$output" == *"https://pool-server.vercel.app/?miner=${VALID_P2WPKH}"* ]]
 }

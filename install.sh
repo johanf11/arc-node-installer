@@ -210,6 +210,13 @@ _print_economics_and_card() {
   fi
   display_worker="${ARC_ADDRESS}.${ARC_WORKER}${worker_suffix}"
 
+  local failover_section=""
+  if [ "${ARC_POOL_MODE}" != "solo" ]; then
+    failover_section="$(arc_failover_summary "${ARC_POOL_MODE}" "$display_worker")
+
+"
+  fi
+
   local paired_section=""
   if [ "${ARC_TELEMETRY_DISABLED:-false}" != "true" ] && [ -n "${ARC_NODE_PAIR_CODE:-}" ]; then
     paired_section="  PAIRED 4-LIGHT NODE DASHBOARD (Code: ${ARC_NODE_PAIR_CODE}):
@@ -244,7 +251,7 @@ _print_economics_and_card() {
     Password    : ${ARC_MRR_PASSWORD_HINT}
   ---------------------------------------------------------------------------
 
-${paired_section}  DASHBOARD LINK:
+${failover_section}${paired_section}  DASHBOARD LINK:
     ${ARC_DASHBOARD_URL%/}/?miner=${ARC_ADDRESS}
 ================================================================================
 EOF_CARD

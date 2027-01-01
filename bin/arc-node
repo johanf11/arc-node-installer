@@ -812,6 +812,13 @@ cmd_rental_card() {
   fi
   display_worker="${ARC_ADDRESS}.${ARC_WORKER}${worker_suffix}"
 
+  local failover_section=""
+  if [ "${ARC_POOL_MODE}" != "solo" ]; then
+    failover_section="$(arc_failover_summary "${ARC_POOL_MODE}" "$display_worker")
+
+"
+  fi
+
   local paired_line=""
   if [ "$ARC_TELEMETRY_DISABLED" != "true" ] && [ -n "$ARC_NODE_PAIR_CODE" ]; then
     paired_line="    Paired 4-Light GUI : ${ARC_DASHBOARD_URL%/}/my-node?code=${ARC_NODE_PAIR_CODE}
@@ -843,7 +850,7 @@ cmd_rental_card() {
     Password    : ${ARC_MRR_PASSWORD_HINT}
   ---------------------------------------------------------------------------
 
-  LIVE VERIFICATION ON VERCEL DASHBOARD:
+${failover_section}  LIVE VERIFICATION ON VERCEL DASHBOARD:
 ${paired_line}    Miner Stats URL    : ${ARC_DASHBOARD_URL%/}/?miner=${ARC_ADDRESS}
 ================================================================================
 EOF_CARD
