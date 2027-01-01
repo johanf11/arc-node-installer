@@ -20,7 +20,7 @@ bash scripts/release-next.sh
 bash scripts/verify-release.sh --tag v1.0.5
 ```
 
-GitHub UI: **Actions → Cut Release → Run workflow**. Leave the tag blank to increment the last stable release.
+GitHub UI: **Actions → Cut Release → Run workflow**. Leave the tag blank to increment the last stable release. Cut Release tags `main`, then dispatches **Release** and **Mirror**.
 
 ## Public URLs
 

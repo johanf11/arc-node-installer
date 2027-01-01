@@ -36,7 +36,7 @@ The website uses stable `releases/latest/download/...` URLs. Do not hardcode a h
 
 ## GitHub UI
 
-Actions → **Cut Release** → Run workflow. Leave the tag blank to increment the last stable release. Then confirm **Release**, **Mirror**, and the official **Release** run all succeed, and run `bash scripts/verify-release.sh`.
+Actions → **Cut Release** → Run workflow. Leave the tag blank to increment the last stable release. That workflow tags `main`, then dispatches **Release** and **Mirror** because a `GITHUB_TOKEN` tag push does not start those workflows. Confirm **Release**, **Mirror**, and the official **Release** run all succeed, then run `bash scripts/verify-release.sh`.
 
 ## Do not
 
