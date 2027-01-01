@@ -137,11 +137,13 @@ arc_validate_pool_pubkey() {
   case "$pubkey" in
     ""|REPLACE_WITH_*)
       if [ "$dry_run" = "true" ]; then
-        printf 'Warning: datum.pool_pubkey is still a staging placeholder; live pooled launch will be blocked until a real 128-hex ratum-prime pubkey is supplied.\n' >&2
+        printf 'Warning: Arc Mining Pool pubkey is still the staging placeholder in config/pools.json.\n' >&2
+        printf 'Live pooled launch will fail until profiles.arc_primary.pool_pubkey is replaced with the 128-hex ratum-prime public key.\n' >&2
         return 0
       fi
-      printf 'Refusing live pooled launch: datum.pool_pubkey is unset or still a placeholder.\n' >&2
-      printf 'Supply --pool-pubkey <128-hex>, switch to --pool-mode solo, or run with --dry-run.\n' >&2
+      printf 'Refusing live pooled launch: Arc Mining Pool pubkey is still the staging placeholder.\n' >&2
+      printf 'Edit config/pools.json and replace profiles.arc_primary.pool_pubkey with the 128-hex ratum-prime public key, then cut the next installer release.\n' >&2
+      printf 'Until that release is published, pass --pool-pubkey <128-hex>, switch to --pool-mode solo, or run with --dry-run.\n' >&2
       return 1
       ;;
   esac

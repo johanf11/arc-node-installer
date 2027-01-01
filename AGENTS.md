@@ -27,7 +27,7 @@ Read this file together with [`docs/DESIGN_AND_ARCHITECTURE.md`](docs/DESIGN_AND
 3. **Node Config Rules (`bitcoin.conf`)**: Always set `blockmaxweight=785000`, `blockreservedweight=66000`, `rpcbind=127.0.0.1`, `rpcallowip=127.0.0.1`, `rpcport=8332`. Never emit `txindex=1` when `prune > 0`.
 4. **Gateway Config Rules (`datum_gateway_config.json`)**: Match `iohzrd/ratum` `gateway/src/config.rs` verbatim (`bitcoind`, `stratum`, `mining`, `datum`, `api`, `logger`). Never generate `gateway.toml`. Bind `api.listen_addr` (`7152`) and `api.miner_listen_addr` (`8000`) strictly to `127.0.0.1`. Set `stratum.require_address_username: true`.
 5. **Coinbase Maturity Period**: `25,920` blocks (`~180.0` days nominal at `10.0 min` spacing / `~194.4` days at `10.8 min` observed) active from block `979,919` under Knots `29.4.3+`.
-6. **Pool Defaults**: Primary endpoint `datum.arcxbt.com:23335`, dashboard `https://pool-server.vercel.app`, flat pool fee `0.5%` (`50 bps`), optional zero-fork `0.5%` `~charity` split via `stratum.username_modifiers`. Refuse live pooled launch if `datum.pool_pubkey` is still `REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY`.
+6. **Pool Defaults**: Primary endpoint `datum.arcxbt.com:23335`, dashboard `https://pool-server.vercel.app`, flat pool fee `1.00%` (`100 bps`). The optional zero-fork `0.5%` `~charity` split via `stratum.username_modifiers` stays separate and **off by default**. The live pool pubkey is a one-line swap in `config/pools.json` → `profiles.arc_primary.pool_pubkey`. Refuse live pooled launch if `datum.pool_pubkey` is still `REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY`.
 7. **Spot-Hash & Hardware Accuracy**: Reference **MiningRigRentals (`Blake2B`)**, **TideHash**, and **RouteHash** and Sia-family Blake2b ASICs over `stratum+tcp://`. Never instruct users to point SHA-256 miners (Bitaxe, Antminer S19/S21) or NiceHash at XBT.
 
 ## Security & Shell Compatibility Rules
@@ -120,6 +120,26 @@ The Release workflow generates the notes. They must include:
 
 Do not hand-edit published notes unless a required section is missing.
 
+### Pool pubkey swap (one line)
+
+The live Arc Mining Pool public key is not available until `ratum-prime` generates it. Until then, `config/pools.json` keeps this placeholder:
+
+```text
+profiles.arc_primary.pool_pubkey = REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY
+```
+
+That file is the only operator edit. `install.sh` reads the pubkey from `config/pools.json` (or from the copy embedded in the bundled `install.sh`). The pool endpoint stays `datum.arcxbt.com:23335`. The pool fee stays `100` bps (`1.00%`). Charity stays optional and off unless `--enable-charity-split` is passed; replace `optional_charity_split.address` only if that split will be offered.
+
+When the real key exists:
+
+1. Edit `config/pools.json` and replace only `profiles.arc_primary.pool_pubkey` with the 128-hex value.
+2. Optionally set `pool_pubkey_status` to `live`. Live pooled launch keys off the pubkey string, not this status field.
+3. Run `bash tests/verify_config.sh` and `bats tests/install.bats`.
+4. Merge the change to `main`.
+5. Cut the next release with `bash scripts/release-next.sh` so the published installer and DMG contain the new key.
+
+A live pooled install fails immediately if the placeholder is still present. `--dry-run` prints a warning and continues. Solo mode does not need the pool pubkey.
+
 ### Pre-release checklist
 
 - [ ] Owner asked for a release.
@@ -129,7 +149,7 @@ Do not hand-edit published notes unless a required section is missing.
 - [ ] `bash tests/verify_config.sh`
 - [ ] `bats tests/install.bats tests/release.bats`
 - [ ] `bash scripts/release-next.sh --dry-run` shows the intended tag and does not push.
-- [ ] `config/pools.json` still has the intended pool host `datum.arcxbt.com` and port `23335`.
+- [ ] `config/pools.json` still has the intended pool host `datum.arcxbt.com` and port `23335`, and `profiles.arc_primary.pool_pubkey` is not still `REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY` when cutting a pooled-launch release.
 
 ### Release commands
 

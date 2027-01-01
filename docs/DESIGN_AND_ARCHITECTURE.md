@@ -38,7 +38,7 @@ Every decision below is unified across `johanf11/arc-node-installer`, downstream
 | **ADR-003** | **Default Runtime** | **Native prebuilt, SHA-256-verified static binaries** (`bitcoind` + `ratum-gateway`) installed under `~/.arcxbt/bin/`. Optional `--build-from-source` (Cargo) and `--runtime docker` (Blake2b-only images). | Eliminates Docker Desktop, Rust, and C++ compiler prerequisites for novice macOS/Linux users while preserving reproducibility for auditors. |
 | **ADR-004** | **Gateway Configuration Format** | Strictly **`datum_gateway_config.json`** passed via `ratum-gateway -c <path>`, matching `iohzrd/ratum` `v0.1.74` (`gateway/src/config.rs`). | Replaces incompatible custom `gateway.toml` and `arcxbt.ai.studio` JSON schemas with the exact byte-tested schema expected by `ratum-gateway`. |
 | **ADR-005** | **Pool Endpoint & Pubkey** | `datum.arcxbt.com:23335` (configured in `config/pools.json`, overridable via `--pool-host`, `--pool-port`, `--pool-pubkey`) + dashboard `https://pool-server.vercel.app`. Staging placeholder `REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY` enforced until AWS `ratum-prime` keypair is provisioned. | Unifies three conflicting endpoints (`pool.arcxbt.example:23335`, `datum.arcminingpool.com:3334`, `pool.arcxbt.net:8443`) into a single canonical target with explicit startup guard against unprovisioned keys. |
-| **ADR-006** | **Pool Fee & Charity Split** | **`0.5%` flat pool fee (`50 bps`)** within `ratum-prime`'s `0–100 bps` cap, aligned with `DESIGN.md` v2.0.0 and `pool-server.vercel.app`. **`0.5%` charity/dev split** implemented in v1.0 via **Option 2: Zero-Fork Gateway-Side `~charity` modifier** (`stratum.username_modifiers` at `0.005` proportion). Option 1 (`ratum-prime` fork adding `--charity-bps`) documented for optional v1.1 enforcement. | Enables immediate launch on unmodified upstream `iohzrd/ratum` `v0.1.74` binaries while honoring Spec V2's charity-wallet proof-of-concept split. |
+| **ADR-006** | **Pool Fee & Charity Split** | **`1.00%` flat pool fee (`100 bps`)** matching `ratum-prime --fee-bps 100` and the `0–100 bps` cap. The **`0.5%` charity/dev split** stays optional, separate, and **off by default**, implemented via **Option 2: Zero-Fork Gateway-Side `~charity` modifier** (`stratum.username_modifiers` at `0.005` proportion) only when `--enable-charity-split` is passed. | Keeps launch on unmodified upstream `iohzrd/ratum` `v0.1.74` binaries while leaving the charity wallet as an explicit opt-in. |
 | **ADR-007** | **Mainnet Address Validation** | Standard Bitcoin BLAKE2b / Knots `29.4.3+` mainnet addresses: **`bc1q...` (Bech32), `bc1p...` (Bech32m), `1...` (P2PKH), `3...` (P2SH)** with **full checksum verification**. Strict non-logging rejection of WIF private keys, `xprv`/`tprv`/`zprv`, 64-hex keys, and seed phrases. `--allow-legacy-xbt-prefix` reserved strictly for backward-compatible mock tests during `Arc_Mining_MVP` migration. | Real Knots `29.4.3.knots20260508` and `ratum-prime` reject `xbt1...` on mainnet with `BadUsername`. |
 | **ADR-008** | **Spot-Hash Marketplaces & NAT Reachability** | Standardized on **MiningRigRentals (`Blake2B`), TideHash** and Sia-family Blake2b ASICs over `stratum+tcp://`. **3-tier reachability:** Tier 1 optional outbound Layer-4 TCP Stratum tunnel (`bore`/`frpc`) preserving 100% local template construction; Tier 2 LAN IP / router port-forward + external TCP probe; Tier 3 `--mode vps` public Stratum + UFW. | NiceHash has no Blake2b market; SHA-256 Bitaxe/Antminer S19/S21 cannot mine XBT; external rentals cannot reach `127.0.0.1` behind home NAT. |
 | **ADR-009** | **Paired Vercel Status GUI & Zero-Terminal Desktop App** | **Stage 1 (MVP v1.0):** Outbound-only 15s status heartbeat (`lib/status_push.sh` + `arc-node link`) pairing the user's node to `https://pool-server.vercel.app/my-node?code=ARC-XXXX` (4 traffic-light indicators + Spot Hash Order Card, opt-out via `--no-telemetry`). **Stage 2 (v2.0):** Native **Tauri** desktop wrapper (signed M4 Mac `.dmg` + Windows `.msi`) reusing the exact 4-light UI + `arc-node` core. | HTTPS web apps cannot safely call `http://127.0.0.1:7152` directly due to browser mixed-content/CORS rules. Outbound pairing works in Safari, Chrome, and mobile with zero terminal reading after install and zero sensitive data exposure. |
@@ -58,7 +58,7 @@ Before implementation begins, engineering must treat the **Verified v1.0 Standar
 | **4** | **Address Format** | `^xbt1[...]` regex only | `bc` and `xbt` HRPs | `xbt1...` regex | Bitcoin mainnet formats (`bc1q`, `bc1p`, `1`, `3`); `ratum-prime` rejects `xbt1...` | Full checksum validation for **`bc1q` / `bc1p` / `1` / `3`** (`--allow-legacy-xbt-prefix` for mock tests only) |
 | **5** | **Hash Marketplaces & Hardware** | Lists NiceHash, AxeOS/Bitaxe | Lists generic GPU/ASIC, `datum+tcp://` URI | Lists NiceHash + MiningRigRentals | NiceHash lacks Blake2b; Bitaxe/S19/S21 are SHA-256; Blake2b ASICs speak **`stratum+tcp://`** | **MiningRigRentals (`Blake2B`), TideHash**, Goldshell SC series, Antminer A3, iBeLink BM-S3, `Blake2bCudaMiner` |
 | **6** | **Spot-Hash NAT Access** | Points MRR to `127.0.0.1:23334` | Shows `datum+tcp://<YOUR-LOCAL-IP>:23334` | Mentions tunnel briefly | External rentals cannot connect to loopback or RFC1918 LAN IPs | Built-in **3-tier reachability** (outbound L4 TCP tunnel, LAN/port-forward + probe, `--mode vps`) |
-| **7** | **Pool Host & Fee** | `pool.arcxbt.example:23335`, `0.5%` UI / `1.5%` backend | `datum.arcminingpool.com:3334`, `0.5%` | `1.5%` fee + `0.5%` charity | `ratum-prime` caps `--fee-bps` at `100` (`1.00%`) | **`datum.arcxbt.com:23335`**, **`0.5%` (`50 bps`)** fee + Option 2 `0.5%` `~charity` modifier |
+| **7** | **Pool Host & Fee** | `pool.arcxbt.example:23335`, `0.5%` UI / `1.5%` backend | `datum.arcminingpool.com:3334`, `0.5%` | `1.5%` fee + `0.5%` charity | `ratum-prime` caps `--fee-bps` at `100` (`1.00%`) | **`datum.arcxbt.com:23335`**, **`1.00%` (`100 bps`)** fee; optional `0.5%` `~charity` modifier remains off by default |
 | **8** | **Installer Delivery & Live Check** | Prints `./client-onboarding/connect-to-pool.sh` (requires clone); Vercel falls back to prototype mode | Downloads `arcxbt-v1.2.0-knots-datum.zip` with Docker scripts | Single script + `verify-flow.sh` + `AI-SETUP-PROMPT.md` | `ratum-prime` exposes `/stats.json` & `/block.json` on `--stats-listen` | Self-contained release asset `install.sh` + `arc-node verify`/`watch` querying Vercel `/api/stats?miner=<ADDR>` |
 
 ---
@@ -94,7 +94,7 @@ flowchart TD
 
     subgraph ArcPool["Arc Mining Pool Backend (AWS EC2 — johanf11/Arc_Mining_MVP)"]
         Relay["Stateless L4 TCP Stratum Relay (ingress.arcxbt.com)"]
-        Prime["ratum-prime Pool Server (TCP 23335, 50 bps fee)"]
+        Prime["ratum-prime Pool Server (TCP 23335, 100 bps fee)"]
         Adapter["db_logger.py Stats Adapter (GET /api/stats)"]
         Relay -.->|"Opaque TCP Only"| Tunnel
         Prime -->|"Loopback /stats.json & /block.json"| Adapter
@@ -133,7 +133,7 @@ sequenceDiagram
     Script->>Knots: Starts daemon (launchd / systemd --user)
     Knots-->>Script: RPC 127.0.0.1:8332 healthy (getblockchaininfo)
     GW->>Pool: DATUM v3 handshake (TCP 23335 + pool_pubkey)
-    Pool-->>GW: Connected & Ready (50 bps fee)
+    Pool-->>GW: Connected & Ready (100 bps fee)
     Script->>GW: Stratum smoke test (mining.subscribe on 23334)
     Script-->>User: Prints Pre-Spend Check + Before-You-Rent Card + Order Details
     User->>GW: Pastes Spot Hash Order into MiningRigRentals (Blake2B)
@@ -195,7 +195,7 @@ Per Spec V2 (`§1.2–1.3`), novices must see live or cached fallback economic b
   ARC MINING POOL — YOUR SOVEREIGN NODE IS READY
 ================================================================================
   Node & Gateway     : Bitcoin Knots 29.4.3+ (Blake2b) · Local Templates ON
-  Connected Pool     : Arc Mining Pool (datum.arcxbt.com:23335 · 0.5% flat fee)
+  Connected Pool     : Arc Mining Pool (datum.arcxbt.com:23335 · 1.00% flat fee)
   Payout Address     : bc1q... (non-custodial · zero private keys stored)
   Coinbase Maturity  : 25,920 blocks (~180d nominal / ~194d obs., from #979,919)
 
@@ -216,7 +216,7 @@ Per Spec V2 (`§1.2–1.3`), novices must see live or cached fallback economic b
 ================================================================================
 ```
 
-> **Optional Charity Proof-of-Concept Mode (`--enable-charity-split`):** Appends `~charity` to the displayed workername (e.g., `bc1q....my-macbook~charity`) and enables `stratum.username_modifiers.charity` (`0.005` = `0.5%`) in `datum_gateway_config.json`, using `ratum-gateway`'s native zero-fork split mechanism (ADR-006).
+> **Optional Charity Proof-of-Concept Mode (`--enable-charity-split`, off by default):** Appends `~charity` to the displayed workername (e.g., `bc1q....my-macbook~charity`) and enables `stratum.username_modifiers.charity` (`0.005` = `0.5%`) in `datum_gateway_config.json`, using `ratum-gateway`'s native zero-fork split mechanism (ADR-006). The pool fee remains `1.00%` whether or not this split is enabled.
 
 ### 4.4 Paired Vercel Status GUI Contract (`ADR-009` — 4-Light Novice Dashboard)
 
@@ -228,7 +228,7 @@ A web app on `https://pool-server.vercel.app` **cannot reliably call `http://127
 | Light | Component | Plain-English States Shown to Novice |
 | :--- | :--- | :--- |
 | **1. Sovereign Node** | Bitcoin Knots `29.4.3+` (Blake2b) | Amber: `Syncing XX% (quiet background mode)` → Green: `Synced · Block #...` → Red: `Stopped (copy restart command)` |
-| **2. DATUM Gateway** | `ratum-gateway` ↔ Arc Mining Pool | Amber: `Connecting to Arc Pool...` → Green: `Connected · Block Template Sovereignty ON (0.5% fee)` → Red: `Disconnected` |
+| **2. DATUM Gateway** | `ratum-gateway` ↔ Arc Mining Pool | Amber: `Connecting to Arc Pool...` → Green: `Connected · Block Template Sovereignty ON (1.00% fee)` → Red: `Disconnected` |
 | **3. Ready for Hash** | Copyable **Spot Hash Order Card** | Green: One-click `[ COPY ]` pills for **Pool Host**, **Port**, **Workername** (`bc1q....worker`), **Password** (`d=232830` / `x`), **QR Code**, and **Before You Rent** max bid ceiling (`<= 3,252 sats/TH/day`) |
 | **4. Live Pool Mining** | Arc Pool Backend (`/api/stats`) | Amber: `Waiting for your first share...` → Green: `Mining Active! XX.X TH/s · N valid shares (10m)` + **`25,920`-block (`~180d`) Coinbase Maturity Period** tracker |
 

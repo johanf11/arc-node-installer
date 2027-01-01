@@ -816,7 +816,7 @@ cmd_rental_card() {
 ================================================================================
   Node & Gateway     : Bitcoin Knots ${ARC_KNOTS_VERSION:-29.4.3.knots20260508} (Blake2b)
                        ratum-gateway v${ARC_RATUM_VERSION:-0.1.74} (Block Template Sovereignty ON)
-  Pool Mode          : ${ARC_POOL_MODE} (${ARC_POOL_HOST:-local-solo}:${ARC_POOL_PORT} · 0.5% flat fee in pool mode)
+  Pool Mode          : ${ARC_POOL_MODE} (${ARC_POOL_HOST:-local-solo}:${ARC_POOL_PORT} · 1.00% flat fee in pool mode)
   Payout Address     : ${ARC_ADDRESS} (non-custodial · zero private keys stored)
   Coinbase Maturity  : 25,920 blocks (~180.0d nominal / ~194.4d obs., from #979,919)
 

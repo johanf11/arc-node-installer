@@ -139,7 +139,7 @@ arc-node set-tunnel --clear
 | [`AI-SETUP-PROMPT.md`](AI-SETUP-PROMPT.md) | Copy-pasteable prompt for AI-guided setup. |
 | [`SECURITY.md`](SECURITY.md) | Zero-key guarantees, loopback isolation, checksum verification, and disclosure policy. |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Development workflow, Bash 3.2 portability rules, and test/lint commands. |
-| [`AGENTS.md`](AGENTS.md) | Coding-agent contract and the canonical installer release workflow. |
+| [`AGENTS.md`](AGENTS.md) | Coding-agent contract, canonical installer release workflow, and the one-line pool pubkey swap. |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | Pointer to the release workflow in `AGENTS.md`. |
 | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | Upstream licensing notices for Bitcoin Knots (MIT) and `iohzrd/ratum` (AGPL-3.0). |
 

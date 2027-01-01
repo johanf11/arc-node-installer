@@ -19,16 +19,17 @@
       "pool_pubkey": "4afec5284853b8456f9ce897a204a2f178a9e8086becfc02139786476919c2327e790f6686d3d02c00f5f05f33c7258654474a26e20d37147031325e7a06da16",
       "pool_pubkey_status": "live",
       "pool_url": "https://pool-server.vercel.app",
-      "fee_bps": 50,
+      "fee_bps": 100,
       "pooled_mining_only": true,
       "protocol_v3": true,
       "optional_charity_split": {
+        "enabled_by_default": false,
         "mechanism": "ratum_gateway_username_modifier",
         "modifier_name": "charity",
         "proportion": 0.005,
         "address": "REPLACE_WITH_CHARITY_MAINNET_ADDRESS"
       },
-      "notes": "install.sh refuses live pooled startup until pool_pubkey is replaced with a verified 128-hex ratum-prime public key."
+      "notes": "ONE-LINE SWAP: replace pool_pubkey with the 128-hex ratum-prime public key. install.sh refuses live pooled startup while this placeholder remains. Charity stays off unless --enable-charity-split is passed."
     },
     "convoy_example": {
       "display_name": "CONVOY DATUM Pool (Zero Lock-In Template)",

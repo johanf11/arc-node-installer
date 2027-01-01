@@ -18,7 +18,7 @@ arc-node rental-card
 
 Confirm all three before spending:
 1. **Bitcoin Knots RPC** (`127.0.0.1:8332`) is online with `blockmaxweight=785000` and `blockreservedweight=66000`.
-2. **`ratum-gateway`** (`127.0.0.1:7152`) is connected to Arc Mining Pool (`datum.arcxbt.com:23335`, `0.5%` flat fee) or running in sovereign solo mode.
+2. **`ratum-gateway`** (`127.0.0.1:7152`) is connected to Arc Mining Pool (`datum.arcxbt.com:23335`, `1.00%` flat fee) or running in sovereign solo mode.
 3. **Stratum endpoint** (`stratum+tcp://<host>:<port>`) is reachable from the internet (for spot hash) or your LAN (for local ASICs).
 
 ---
@@ -32,7 +32,7 @@ Reference benchmarks printed by `arc-node rental-card`:
 | **Network Hashrate / Block Reward** | `~42.32 PH/s` · `3.125 – 3.133 XBT` | Baseline global difficulty, block subsidy, and Transaction Processing Fees. |
 | **Intrinsic Network Yield** | `2,710 – 2,760 sats/TH/day` | Theoretical gross yield at 100% uptime and 0% fee (`10.0 min` nominal block spacing). |
 | **Max Recommended Rental Bid (`<= +20%`)** | **`<= 3,252 – 3,312 sats/TH/day`** | Avoid overpaying when marketplace asks exceed this ceiling after the `3.00%` checkout fee and `74.57% – 90.00%` delivered efficiency. |
-| **Pool vs. Solo Variance (`100 TH/s`)** | `E[T] ≈ 70.5 hrs` (`~2.9 – 3.2 days`) | Solo mining carries high Poisson variance; Arc Mining Pool (`0.5%` flat fee) smooths payouts while preserving local Block Template Sovereignty. |
+| **Pool vs. Solo Variance (`100 TH/s`)** | `E[T] ≈ 70.5 hrs` (`~2.9 – 3.2 days`) | Solo mining carries high Poisson variance; Arc Mining Pool (`1.00%` flat fee) smooths payouts while preserving local Block Template Sovereignty. |
 | **Coinbase Maturity Period** | **`25,920 blocks`** (`~180.0d` nominal / `~194.4d` obs.) | Consensus rule active from block `#979,919` under Bitcoin Knots `29.4.3+`. Newly mined rewards appear at your address immediately and become spendable after `25,920` confirmations. |
 
 ---
@@ -45,7 +45,7 @@ All three marketplaces below support **Blake2b** over standard `stratum+tcp://`:
 1. Open the **Blake2B** marketplace on MiningRigRentals.
 2. Check the rig's **RPI (Rig Performance Index)** and effective price in `sats/TH/day` against the `<= 3,252 – 3,312 sats/TH/day` ceiling.
 3. Under **Pool Configuration**, paste the exact values from `arc-node rental-card`:
-   - **Pool Host:** `<your-public-host-or-vps-ip>` *(no `stratum+tcp://` prefix in host field)*
+   - **Pool Host:** `<your-public-host-or-vps-ip>` *(Stratum host from `arc-node rental-card`. Do not paste `datum.arcxbt.com` or port `23335`; that endpoint is DATUM, not Stratum.)*
    - **Port:** `<assigned-port-or-23334>`
    - **Workername:** `<YOUR_XBT_ADDRESS>.<WORKER>` *(append `~charity` if you enabled the optional `0.5%` charity split)*
    - **Password:** `x` *(or `d=232830` for ~100 TH/s rigs on the `small` tier)*

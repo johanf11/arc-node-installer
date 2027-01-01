@@ -349,6 +349,19 @@ file_mode() {
     --config-dir "$cfg_dir" --address "$VALID_P2WPKH" --worker test-rig
   [ "$status" -ne 0 ]
   [[ "$output" == *"placeholder"* ]]
+  [[ "$output" == *"config/pools.json"* ]]
+  [[ "$output" == *"profiles.arc_primary.pool_pubkey"* ]]
+}
+
+@test "install.sh: default pool install leaves charity split off" {
+  local pool_dir="${TEST_TMP}/pool-default"
+  run bash "${REPO_ROOT}/install.sh" --non-interactive --skip-download --no-launch \
+    --pool-mode pool --pool-pubkey "$VALID_PUBKEY" \
+    --config-dir "$pool_dir" --address "$VALID_P2WPKH" --worker pool-rig
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"~charity"* ]]
+  jq -e '.stratum.username_modifiers == null or (.stratum.username_modifiers | length) == 0' \
+    "${pool_dir}/config/datum_gateway_config.json" >/dev/null
 }
 
 @test "install.sh: --no-launch --pool-mode solo writes 0700/0600 configs cleanly" {
