@@ -56,7 +56,7 @@ if [ -z "$TAG_NAME" ]; then
   ' | sort -n -k1,1 -k2,2 -k3,3 | awk 'END { print $4 }')"
 fi
 
-printf '%s' "$TAG_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+[[ "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
   || _die "Tag '${TAG_NAME}' is not a stable vMAJOR.MINOR.PATCH tag."
 
 WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/arcxbt-verify-release.XXXXXX")"

@@ -76,7 +76,7 @@ if [ -z "$TAG_NAME" ]; then
   TAG_NAME="$(bash "${SCRIPT_DIR}/next-release-tag.sh")"
 fi
 
-printf '%s' "$TAG_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+[[ "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
   || _die "Tag '${TAG_NAME}' is not a stable vMAJOR.MINOR.PATCH tag."
 
 if git rev-parse -q --verify "refs/tags/${TAG_NAME}" >/dev/null; then

@@ -40,7 +40,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 _is_stable_tag() {
-  printf '%s' "$1" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+  [[ "$1" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
 }
 
 if [ -z "$FROM_TAG" ]; then
